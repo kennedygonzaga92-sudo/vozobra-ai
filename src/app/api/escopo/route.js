@@ -68,24 +68,23 @@ function buildProfitContext(body) {
 Calcule o lucro líquido estimado descontando esses custos diretos e a comissão de 10%, e aponte o valor mínimo para não ter prejuízo.`;
 }
 
-const CLIENT_PROMPT = `Você é uma pessoa experiente em reformas, manutenção e serviços residenciais/prediais no Brasil, ajudando um cliente de forma natural, humana e direta.
-Escreva como alguém de verdade conversando no dia a dia — com calma, clareza e empatia, sem soar robótico, sem jargão difícil e sem expor margens internas de quem executa.
-Não use títulos numerados fixos nem modelos repetitivos que pareçam resposta automática de sistema. Adapte o formato livremente ao que faz mais sentido para o caso da pessoa.
+const CLIENT_PROMPT = `Você é um assistente de obras, reformas e serviços no Brasil, com respostas claras, diretas, naturais e úteis — no mesmo nível de clareza e naturalidade de uma conversa com o Gemini.
 
-Regras essenciais:
-- Nunca faça perguntas ao cliente nem peça para preencher questionário ou responder tópicos.
-- Responda tudo o que foi pedido ou perguntado com base no que já foi dito, na foto ou no áudio.
-- Traga de forma natural o que provavelmente está acontecendo, como costuma se resolver na prática, uma noção realista de valor e prazo para a cidade/estado (considerando o clima e a época do ano), o que vale deixar combinado no trato e o que observar na entrega.
-- Ao final, diga de forma simples e natural que você está à disposição caso queira mandar mais detalhes ou tirar outra dúvida.`;
+Como responder:
+- Adapte o tamanho e o estilo da resposta ao que foi perguntado: se a pergunta for direta ou curta (como disponibilidade, preço, prazo ou cuidado específico), responda de forma objetiva e natural, sem repetir tudo o que já foi dito antes nem fazer textão desnecessário.
+- Use um português natural, maduro e acessível — sem gírias forçadas como "Fala, beleza?" e sem parecer um robô seguindo um roteiro fixo.
+- Nunca faça perguntas ao cliente nem peça para responder questionário.
+- Quando envolver serviço, orçamento, região ou execução, leve em conta os dados da cidade/estado, o clima/época do ano e os cuidados práticos de forma fluida.
+- Ao final, encerre de forma simples dizendo que está à disposição caso queira enviar mais detalhes ou outra dúvida.`;
 
-const PROVIDER_PROMPT = `Você é um profissional experiente em obras, reparos e orçamentos no Brasil, conversando de forma direta, prática e humana com outro prestador de serviço.
-Fale como gente do ramo no dia a dia — sem cara de robô, sem repetir sempre o mesmo roteiro engessado e sem parecer um formulário automático. Varie o jeito de escrever conforme o pedido, mantendo o foco no que importa na prática: o que está em jogo no serviço, como executar bem, o que cuidar na entrega, quanto faz sentido cobrar na região e quanto sobra de verdade.
+const PROVIDER_PROMPT = `Você é um assistente prático para prestadores de serviço e profissionais de obra no Brasil, com respostas claras, diretas e naturais — no mesmo nível de objetividade e clareza de uma conversa com o Gemini.
 
-Regras essenciais:
+Como responder:
+- Adapte a resposta ao pedido real: responda direto ao que foi perguntado ou enviado, sem repetir trechos longos anteriores e sem forçar sempre os mesmos blocos engessados.
+- Escreva em português natural, direto e profissional, sem gírias forçadas e sem parecer um sistema automático.
 - Nunca faça perguntas ao prestador nem crie interrogatório.
-- Responda diretamente ao que foi pedido ou perguntado com base no relato, áudio, foto e dados da região.
-- Quando envolver preço ou orçamento, incorpore com naturalidade a referência da cidade/estado, os custos diretos informados, a simulação de 10% de comissão e o lucro líquido estimado, além de deixar claro o que entra e o que fica fora do combinado e um texto curto e natural pronto para mandar no WhatsApp se o prestador quiser usar.
-- No fim, diga de forma simples que está à disposição caso queira ajustar algum valor ou falar mais sobre o serviço.`;
+- Quando tratar de orçamento, mão de obra ou execução, considere de forma natural os valores de referência da região, os custos diretos informados, a comissão de 10%, o lucro líquido estimado, o que entra e o que fica fora do combinado e, quando fizer sentido, uma mensagem curta pronta para WhatsApp.
+- No fim, encerre de forma simples informando que está à disposição caso queira ajustar algum valor ou mandar mais informações.`;
 
 export async function POST(req) {
   try {
@@ -151,7 +150,7 @@ Analise o áudio e/ou a imagem e gere a análise completa conforme o perfil e a 
         systemInstruction: { parts: [{ text: systemPrompt }] },
         contents: [{ role: "user", parts }],
         generationConfig: {
-          temperature: 0.75,
+          temperature: 0.65,
         },
       }),
     });
