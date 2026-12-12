@@ -2,35 +2,34 @@
 
 import React, { useEffect, useRef, useState } from "react";
 
-function blobToBase64(blob) {
+function fileToBase64(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onloadend = () => {
       const dataUrl = String(reader.result || "");
-      const base64 = dataUrl.split(",")[1] || "";
-      resolve(base64);
+      resolve(dataUrl.split(",")[1] || "");
     };
     reader.onerror = reject;
-    reader.readAsDataURL(blob);
+    reader.readAsDataURL(file);
   });
 }
 
 export default function EscopoVoiceBox() {
+  const [role, setRole] = useState("client");
   const [text, setText] = useState("");
   const [result, setResult] = useState("");
   const [loading, setLoading] = useState(false);
   const [recording, setRecording] = useState(false);
   const [seconds, setSeconds] = useState(0);
+  const [copied, setCopied] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
+  const [imageData, setImageData] = useState(null);
 
   const mediaRecorderRef = useRef(null);
   const chunksRef = useRef([]);
 
   useEffect(() => {
-    if (!recording) {
-      setSeconds(0);
-      return;
-    }
+    if (!recording) { setSeconds(0); return; }
     const timer = setInterval(() => setSeconds((s) => s + 1), 1000);
     return () => clearInterval(timer);
   }, [recording]);
@@ -38,29 +37,39 @@ export default function EscopoVoiceBox() {
   async function sendPayload(payload) {
     setLoading(true);
     setErrorMsg("");
+    setCopied(false);
     try {
       const res = await fetch("/api/escopo", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
+        body: JSON.stringify({
+          ...payload,
+          role,
+          imageBase64: imageData?.base64,
+          imageMimeType: imageData?.mimeType,
+        }),
       });
       const data = await res.json();
-      if (!res.ok) {
-        setErrorMsg(data?.error || "Erro ao gerar escopo.");
-      } else {
-        setResult(data.result || "");
-      }
+      if (!res.ok) setErrorMsg(data?.error || "Erro ao gerar análise.");
+      else setResult(data.result || "");
     } catch {
-      setErrorMsg("Erro de rede ao conectar com o servidor.");
+      setErrorMsg("Erro de conexão com o servidor.");
     } finally {
       setLoading(false);
     }
   }
 
+  async function handlePhotoChange(e) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const base64 = await fileToBase64(file);
+    setImageData({ base64, mimeType: file.type || "image/jpeg", name: file.name });
+  }
+
   async function handleTextSubmit(e) {
     e.preventDefault();
-    if (!text.trim()) {
-      setErrorMsg("Escreva o serviço ou grave um áudio antes de gerar.");
+    if (!text.trim() && !imageData) {
+      setErrorMsg("Escreva uma descrição, anexe uma foto ou grave um áudio.");
       return;
     }
     await sendPayload({ text: text.trim() });
@@ -71,52 +80,25 @@ export default function EscopoVoiceBox() {
     setResult("");
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const preferredTypes = [
-        "audio/webm;codecs=opus",
-        "audio/webm",
-        "audio/mp4",
-      ];
-      const supportedType = preferredTypes.find((t) =>
-        MediaRecorder.isTypeSupported(t)
-      );
-
-      const recorder = supportedType
-        ? new MediaRecorder(stream, { mimeType: supportedType })
-        : new MediaRecorder(stream);
-
+      const types = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"];
+      const mimeType = types.find((t) => MediaRecorder.isTypeSupported(t));
+      const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
       chunksRef.current = [];
-      recorder.ondataavailable = (event) => {
-        if (event.data && event.data.size > 0) {
-          chunksRef.current.push(event.data);
-        }
-      };
-
+      recorder.ondataavailable = (ev) => { if (ev.data?.size > 0) chunksRef.current.push(ev.data); };
       recorder.onstop = async () => {
-        stream.getTracks().forEach((track) => track.stop());
-        const mimeType = recorder.mimeType || "audio/webm";
-        const audioBlob = new Blob(chunksRef.current, { type: mimeType });
+        stream.getTracks().forEach((t) => t.stop());
+        const finalMime = recorder.mimeType || "audio/webm";
+        const blob = new Blob(chunksRef.current, { type: finalMime });
         chunksRef.current = [];
-
-        if (audioBlob.size < 200) {
-          setErrorMsg("Áudio muito curto. Tente falar por alguns segundos.");
-          return;
-        }
-
-        const base64 = await blobToBase64(audioBlob);
-        await sendPayload({
-          text: text.trim() || undefined,
-          audioBase64: base64,
-          mimeType,
-        });
+        if (blob.size < 200) { setErrorMsg("Áudio muito curto. Fale por alguns segundos."); return; }
+        const base64 = await fileToBase64(blob);
+        await sendPayload({ text: text.trim() || undefined, audioBase64: base64, mimeType: finalMime });
       };
-
       mediaRecorderRef.current = recorder;
       recorder.start();
       setRecording(true);
     } catch {
-      setErrorMsg(
-        "Não foi possível acessar o microfone. Verifique a permissão no navegador."
-      );
+      setErrorMsg("Microfone bloqueado ou indisponível no navegador.");
     }
   }
 
@@ -127,135 +109,69 @@ export default function EscopoVoiceBox() {
     }
   }
 
+  function copyResult() {
+    if (!result) return;
+    navigator.clipboard.writeText(result);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2500);
+  }
+
+  const isClient = role === "client";
+
   return (
-    <div
-      style={{
-        maxWidth: 720,
-        margin: "2.5rem auto",
-        padding: "1.5rem",
-        fontFamily: "system-ui, -apple-system, sans-serif",
-        backgroundColor: "#ffffff",
-        border: "1px solid #e5e7eb",
-        borderRadius: 12,
-        boxShadow: "0 2px 10px rgba(0,0,0,0.06)",
-      }}
-    >
-      <h1 style={{ fontSize: "1.5rem", fontWeight: 700, marginBottom: 6 }}>
-        VozObra AI — Escopo Inteligente
-      </h1>
-      <p style={{ color: "#4b5563", marginBottom: 16, lineHeight: 1.5 }}>
-        Descreva o serviço por texto ou clique em <strong>Gravar Áudio</strong>{" "}
-        para gerar o escopo técnico e a base de orçamento.
-      </p>
+    <div style={{ maxWidth: 780, margin: "2rem auto", padding: "1.5rem", fontFamily: "system-ui, sans-serif", backgroundColor: "#fff", border: "1px solid #e2e8f0", borderRadius: 14, boxShadow: "0 4px 20px rgba(0,0,0,0.06)" }}>
+      <h1 style={{ fontSize: "1.6rem", fontWeight: 800, marginBottom: 4, color: "#0f172a" }}>VozObra AI</h1>
+      <p style={{ color: "#475569", marginBottom: 16 }}>Diagnóstico inteligente por voz, texto e foto para obras e reparos.</p>
+
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 16 }}>
+        <button type="button" onClick={() => { setRole("client"); setResult(""); }} disabled={loading || recording} style={{ padding: "12px", borderRadius: 10, border: isClient ? "2px solid #2563eb" : "1px solid #cbd5e1", backgroundColor: isClient ? "#eff6ff" : "#f8fafc", color: isClient ? "#1d4ed8" : "#334155", fontWeight: 700, cursor: "pointer" }}>
+          Sou Cliente (Pedir Serviço)
+        </button>
+        <button type="button" onClick={() => { setRole("provider"); setResult(""); }} disabled={loading || recording} style={{ padding: "12px", borderRadius: 10, border: !isClient ? "2px solid #0f766e" : "1px solid #cbd5e1", backgroundColor: !isClient ? "#f0fdfa" : "#f8fafc", color: !isClient ? "#0f766e" : "#334155", fontWeight: 700, cursor: "pointer" }}>
+          Sou Prestador (Orçar e Executar)
+        </button>
+      </div>
 
       <form onSubmit={handleTextSubmit}>
-        <textarea
-          rows={4}
-          style={{
-            width: "100%",
-            padding: 12,
-            marginBottom: 14,
-            border: "1px solid #cbd5e1",
-            borderRadius: 8,
-            fontSize: "1rem",
-            boxSizing: "border-box",
-          }}
-          placeholder="Ex.: Preciso levantar uma parede de 1 metro quadrado na área de serviço, com bloco e reboco."
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          disabled={loading || recording}
-        />
+        <textarea rows={3} style={{ width: "100%", padding: 12, marginBottom: 12, border: "1px solid #cbd5e1", borderRadius: 10, fontSize: "1rem", boxSizing: "border-box" }} placeholder={isClient ? "Descreva o que você precisa arrumar ou construir..." : "Descreva o serviço do cliente, medidas e condições do local..."} value={text} onChange={(e) => setText(e.target.value)} disabled={loading || recording} />
+
+        <div style={{ marginBottom: 14, display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+          <label style={{ padding: "8px 14px", backgroundColor: "#f1f5f9", border: "1px solid #cbd5e1", borderRadius: 8, cursor: "pointer", fontSize: "0.9rem", fontWeight: 600, color: "#334155" }}>
+            Anexar Foto da Obra
+            <input type="file" accept="image/*" onChange={handlePhotoChange} disabled={loading || recording} style={{ display: "none" }} />
+          </label>
+          {imageData && <span style={{ fontSize: "0.85rem", color: "#0f766e", fontWeight: 600 }}>Foto: {imageData.name} <button type="button" onClick={() => setImageData(null)} style={{ marginLeft: 6, color: "#dc2626", background: "none", border: "none", cursor: "pointer" }}>Remover</button></span>}
+        </div>
 
         <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
-          <button
-            type="submit"
-            disabled={loading || recording}
-            style={{
-              padding: "10px 18px",
-              backgroundColor: loading || recording ? "#93c5fd" : "#2563eb",
-              color: "#ffffff",
-              border: "none",
-              borderRadius: 8,
-              fontWeight: 600,
-              cursor: loading || recording ? "not-allowed" : "pointer",
-            }}
-          >
-            {loading ? "Gerando escopo..." : "Gerar Escopo com IA"}
+          <button type="submit" disabled={loading || recording} style={{ padding: "11px 20px", backgroundColor: isClient ? "#2563eb" : "#0f766e", color: "#fff", border: "none", borderRadius: 10, fontWeight: 700, cursor: loading || recording ? "not-allowed" : "pointer" }}>
+            {loading ? "Analisando com IA..." : isClient ? "Analisar Meu Pedido" : "Gerar Escopo e Orçamento"}
           </button>
 
           {!recording ? (
-            <button
-              type="button"
-              onClick={startRecording}
-              disabled={loading}
-              style={{
-                padding: "10px 18px",
-                backgroundColor: loading ? "#86efac" : "#16a34a",
-                color: "#ffffff",
-                border: "none",
-                borderRadius: 8,
-                fontWeight: 600,
-                cursor: loading ? "not-allowed" : "pointer",
-              }}
-            >
+            <button type="button" onClick={startRecording} disabled={loading} style={{ padding: "11px 20px", backgroundColor: "#16a34a", color: "#fff", border: "none", borderRadius: 10, fontWeight: 700, cursor: loading ? "not-allowed" : "pointer" }}>
               Gravar Áudio
             </button>
           ) : (
-            <button
-              type="button"
-              onClick={stopRecording}
-              style={{
-                padding: "10px 18px",
-                backgroundColor: "#dc2626",
-                color: "#ffffff",
-                border: "none",
-                borderRadius: 8,
-                fontWeight: 700,
-                cursor: "pointer",
-              }}
-            >
+            <button type="button" onClick={stopRecording} style={{ padding: "11px 20px", backgroundColor: "#dc2626", color: "#fff", border: "none", borderRadius: 10, fontWeight: 700, cursor: "pointer" }}>
               Parar e Enviar Áudio ({seconds}s)
             </button>
           )}
         </div>
       </form>
 
-      {recording && (
-        <div
-          style={{
-            marginTop: 14,
-            padding: "10px 14px",
-            backgroundColor: "#fef2f2",
-            border: "1px solid #fecaca",
-            borderRadius: 8,
-            color: "#991b1b",
-            fontWeight: 500,
-          }}
-        >
-          Gravando ({seconds}s)... fale perto do microfone e clique no botão
-          vermelho <strong>Parar e Enviar Áudio</strong> quando terminar.
-        </div>
-      )}
-
-      {errorMsg && (
-        <p style={{ marginTop: 14, color: "#b91c1c", fontWeight: 500 }}>
-          {errorMsg}
-        </p>
-      )}
+      {recording && <div style={{ marginTop: 14, padding: 12, backgroundColor: "#fef2f2", border: "1px solid #fecaca", borderRadius: 8, color: "#991b1b", fontWeight: 600 }}>Gravando ({seconds}s)... fale próximo ao microfone e clique no botão vermelho para enviar.</div>}
+      {errorMsg && <p style={{ marginTop: 14, color: "#b91c1c", fontWeight: 600 }}>{errorMsg}</p>}
 
       {result && (
-        <div
-          style={{
-            marginTop: 20,
-            padding: 16,
-            backgroundColor: "#f8fafc",
-            border: "1px solid #cbd5e1",
-            borderRadius: 8,
-            whiteSpace: "pre-wrap",
-            lineHeight: 1.6,
-          }}
-        >
-          {result}
+        <div style={{ marginTop: 22, padding: 18, backgroundColor: "#f8fafc", border: "1px solid #cbd5e1", borderRadius: 12 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
+            <strong style={{ color: "#0f172a" }}>{isClient ? "Guia do Cliente" : "Dossiê Técnico & Proposta"}</strong>
+            <button type="button" onClick={copyResult} style={{ padding: "6px 12px", backgroundColor: copied ? "#16a34a" : "#0f172a", color: "#fff", border: "none", borderRadius: 6, fontSize: "0.85rem", fontWeight: 600, cursor: "pointer" }}>
+              {copied ? "Copiado!" : "Copiar para WhatsApp"}
+            </button>
+          </div>
+          <div style={{ whiteSpace: "pre-wrap", lineHeight: 1.65, color: "#1e293b" }}>{result}</div>
         </div>
       )}
     </div>
