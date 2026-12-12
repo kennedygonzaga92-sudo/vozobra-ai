@@ -1,5 +1,6 @@
 import fs from "fs";
 import path from "path";
+import https from "https";
 
 const BASE_DIR = process.env.VERCEL ? "/tmp" : process.cwd();
 const DATA_DIR = path.join(BASE_DIR, "vozobra-data");
@@ -24,248 +25,164 @@ function getSupabaseHeaders() {
     apikey: key,
     Authorization: `Bearer ${key}`,
     "Content-Type": "application/json",
-    Prefer: "resolution=merge-duplicates,return=representation",
+    Prefer: "return=representation",
   };
 }
 
-function ensureLocalStore() {
+function httpsJsonRequest(urlString, { method = "GET", headers = {}, body = null } = {}) {
+  return new Promise((resolve, reject) => {
+    const parsed = new URL(urlString);
+    const payload = body ? Buffer.from(body, "utf8") : null;
+    const req = https.request(
+      {
+        protocol: parsed.protocol,
+        hostname: parsed.hostname,
+        port: parsed.port || 443,
+        path: `${parsed.pathname}${parsed.search}`,
+        method,
+        headers: {
+          ...headers,
+          ...(payload ? { "Content-Length": payload.length } : {}),
+        },
+        timeout: 10000,
+      },
+      (res) => {
+        let chunks = "";
+        res.setEncoding("utf8");
+        res.on("data", (d) => (chunks += d));
+        res.on("end", () => {
+          resolve({
+            ok: res.statusCode >= 200 && res.statusCode < 300,
+            status: res.statusCode,
+            text: chunks,
+          });
+        });
+      }
+    );
+    req.on("timeout", () => {
+      req.destroy(new Error("Request timeout after 10000ms"));
+    });
+    req.on("error", (err) => {
+      reject(err);
+    });
+    if (payload) req.write(payload);
+    req.end();
+  });
+}
+
+function ensureLocalDataDir() {
   if (!fs.existsSync(DATA_DIR)) {
     fs.mkdirSync(DATA_DIR, { recursive: true });
   }
-  if (!fs.existsSync(DB_FILE)) {
-    fs.writeFileSync(DB_FILE, JSON.stringify({ orders: [] }, null, 2), "utf8");
-  }
 }
 
-function readLocalOrders() {
+export function readLocalOrders() {
   try {
-    ensureLocalStore();
+    ensureLocalDataDir();
+    if (!fs.existsSync(DB_FILE)) {
+      return [];
+    }
     const raw = fs.readFileSync(DB_FILE, "utf8");
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed?.orders) ? parsed.orders : [];
+    return Array.isArray(parsed) ? parsed : [];
   } catch {
     return [];
   }
 }
 
-function writeLocalOrders(orders) {
-  ensureLocalStore();
-  fs.writeFileSync(DB_FILE, JSON.stringify({ orders }, null, 2), "utf8");
+export function writeLocalOrders(orders) {
+  ensureLocalDataDir();
+  fs.writeFileSync(DB_FILE, JSON.stringify(orders, null, 2), "utf8");
 }
 
-function buildSupabaseFetchError(prefix, url, err) {
-  let host = "url-invalida";
+function formatNetworkError(err, baseUrl) {
+  let host = "desconhecido";
   try {
-    host = new URL(url).hostname;
-  } catch {
-    host = String(url).slice(0, 60);
-  }
-  const causeCode = err?.cause?.code || err?.cause?.message || "";
-  const msg = err instanceof Error ? err.message : "Erro desconhecido";
-  const detail = causeCode ? `${msg} [${causeCode}]` : msg;
-  return new Error(`${prefix} (host=${host}): ${detail}`);
+    host = new URL(baseUrl).hostname;
+  } catch {}
+  const code = err?.code || err?.cause?.code || "";
+  const msg = err?.message || "erro de rede";
+  return `Falha de rede no Supabase (host=${host}): ${msg}${code ? ` [${code}]` : ""}`;
 }
 
-export async function readAllOrders() {
+export async function listOrders() {
   if (!hasSupabaseConfig()) {
     return readLocalOrders();
   }
 
   const baseUrl = getCleanSupabaseUrl();
-  const url = `${baseUrl}/rest/v1/vozobra_orders?select=id,data,updated_at&order=updated_at.desc`;
+  const endpoint = `${baseUrl}/rest/v1/vozobra_orders?select=id,data,updated_at&order=updated_at.desc`;
 
   let res;
   try {
-    res = await fetch(url, {
+    res = await httpsJsonRequest(endpoint, {
       method: "GET",
       headers: getSupabaseHeaders(),
-      cache: "no-store",
     });
   } catch (err) {
-    throw buildSupabaseFetchError("Falha de rede ao ler no Supabase", url, err);
+    throw new Error(formatNetworkError(err, baseUrl));
   }
 
   if (!res.ok) {
-    const errText = await res.text();
-    throw new Error(`Falha ao ler pedidos no Supabase (${res.status}): ${errText}`);
+    throw new Error(`Erro ao ler pedidos no Supabase (${res.status}): ${res.text}`);
   }
 
-  const rows = await res.json();
+  const rows = JSON.parse(res.text || "[]");
   if (!Array.isArray(rows)) return [];
-  return rows.map((row) => ({ ...row.data, id: row.data?.id || row.id }));
+  return rows.map((row) => ({
+    ...(row.data && typeof row.data === "object" ? row.data : {}),
+    id: row.id || row.data?.id,
+  }));
 }
 
-export async function writeAllOrders(orders) {
-  if (!hasSupabaseConfig()) {
-    writeLocalOrders(orders);
-    return;
+export async function upsertOrder(order) {
+  if (!order || !order.id) {
+    throw new Error("Pedido invalido sem ID.");
   }
 
-  const nowIso = new Date().toISOString();
-  const payload = orders.map((order) => ({
-    id: order.id,
-    data: order,
-    updated_at: order.createdAt || nowIso,
-  }));
+  if (!hasSupabaseConfig()) {
+    const current = readLocalOrders();
+    const idx = current.findIndex((item) => item.id === order.id);
+    if (idx >= 0) {
+      current[idx] = order;
+    } else {
+      current.unshift(order);
+    }
+    writeLocalOrders(current);
+    return order;
+  }
 
   const baseUrl = getCleanSupabaseUrl();
-  const url = `${baseUrl}/rest/v1/vozobra_orders?on_conflict=id`;
+  const endpoint = `${baseUrl}/rest/v1/vozobra_orders?on_conflict=id`;
 
   let res;
   try {
-    res = await fetch(url, {
+    res = await httpsJsonRequest(endpoint, {
       method: "POST",
       headers: getSupabaseHeaders(),
-      body: JSON.stringify(payload),
+      body: JSON.stringify([
+        {
+          id: order.id,
+          data: order,
+          updated_at: new Date().toISOString(),
+        },
+      ]),
     });
   } catch (err) {
-    throw buildSupabaseFetchError("Falha de rede ao gravar no Supabase", url, err);
+    throw new Error(formatNetworkError(err, baseUrl));
   }
 
   if (!res.ok) {
-    const errText = await res.text();
-    throw new Error(`Falha ao gravar pedidos no Supabase (${res.status}): ${errText}`);
-  }
-}
-
-export function calculatePayoutWithDiscount(grossAmount, discountRate = 0.1) {
-  const gross = Math.max(0, Number(grossAmount || 0));
-  const feeAmount = Number((gross * discountRate).toFixed(2));
-  const netPayout = Number((gross - feeAmount).toFixed(2));
-  return { grossAmount: gross, feeAmount, netPayout };
-}
-
-export function computeMarketplaceAnalytics(orders) {
-  let totalGrossPaid = 0;
-  let totalPlatformProfit = 0;
-  let totalPaidToProviders = 0;
-  let pendingProviderPayout = 0;
-  let awaitingClientPaymentCount = 0;
-  let activeCount = 0;
-  let completedCount = 0;
-
-  const providerRatings = {};
-  const clientRatings = {};
-  const providerStats = {};
-
-  for (const o of orders) {
-    const baseAmount = Number(o.clientFinalAmount ?? o.clientAmount ?? 0);
-    const { feeAmount, netPayout } = calculatePayoutWithDiscount(baseAmount, 0.1);
-    const actualNet = Number(o.providerPayoutAmount ?? netPayout);
-
-    if (o.clientPaid) {
-      totalGrossPaid += baseAmount;
-      totalPlatformProfit += Number((baseAmount - actualNet).toFixed(2)) || feeAmount;
-      if (o.payoutCompleted) {
-        totalPaidToProviders += actualNet;
-      } else if (o.status !== "reprovado") {
-        pendingProviderPayout += actualNet;
-      }
-    } else if (o.status === "aguardando_pagamento_cliente") {
-      awaitingClientPaymentCount += 1;
-    }
-
-    if (o.payoutCompleted) {
-      completedCount += 1;
-    } else if (o.status !== "reprovado" && o.status !== "aguardando_pagamento_cliente") {
-      activeCount += 1;
-    }
-
-    if (o.providerName && o.providerName.trim()) {
-      const pKey = o.providerName.trim().toLowerCase();
-      if (!providerStats[pKey]) {
-        providerStats[pKey] = {
-          name: o.providerName.trim(),
-          ordersCount: 0,
-          completedCount: 0,
-          paidNetTotal: 0,
-        };
-      }
-      providerStats[pKey].ordersCount += 1;
-      if (o.serviceCompleted || o.payoutCompleted) {
-        providerStats[pKey].completedCount += 1;
-      }
-      if (o.payoutCompleted) {
-        providerStats[pKey].paidNetTotal = Number(
-          (providerStats[pKey].paidNetTotal + actualNet).toFixed(2)
-        );
-      }
-    }
-
-    if (o.providerName && o.clientFeedback?.rating) {
-      const key = o.providerName.trim().toLowerCase();
-      if (!providerRatings[key]) {
-        providerRatings[key] = { name: o.providerName.trim(), sum: 0, count: 0 };
-      }
-      providerRatings[key].sum += Number(o.clientFeedback.rating);
-      providerRatings[key].count += 1;
-    }
-
-    if (o.clientName && o.providerFeedback?.rating) {
-      const key = o.clientName.trim().toLowerCase();
-      if (!clientRatings[key]) {
-        clientRatings[key] = { name: o.clientName.trim(), sum: 0, count: 0 };
-      }
-      clientRatings[key].sum += Number(o.providerFeedback.rating);
-      clientRatings[key].count += 1;
-    }
+    throw new Error(`Erro ao salvar pedido no Supabase (${res.status}): ${res.text}`);
   }
 
-  const formatAvg = (map) => {
-    const out = {};
-    for (const [k, v] of Object.entries(map)) {
-      out[k] = {
-        name: v.name,
-        avg: Number((v.sum / v.count).toFixed(1)),
-        count: v.count,
-      };
-    }
-    return out;
-  };
-
-  return {
-    storageMode: hasSupabaseConfig() ? "supabase" : "local_tmp",
-    totalGrossPaid: Number(totalGrossPaid.toFixed(2)),
-    totalPlatformProfit: Number(totalPlatformProfit.toFixed(2)),
-    totalPaidToProviders: Number(totalPaidToProviders.toFixed(2)),
-    pendingProviderPayout: Number(pendingProviderPayout.toFixed(2)),
-    awaitingClientPaymentCount,
-    activeCount,
-    completedCount,
-    providerReputation: formatAvg(providerRatings),
-    clientReputation: formatAvg(clientRatings),
-    providerBreakdown: Object.values(providerStats),
-  };
+  return order;
 }
 
-export function toProviderOrderView(order) {
-  const baseAmount = Number(order.clientFinalAmount ?? order.clientAmount ?? 0);
-  const { netPayout } = calculatePayoutWithDiscount(baseAmount, 0.1);
-  return {
-    id: order.id,
-    createdAt: order.createdAt,
-    status: order.status,
-    uf: order.uf,
-    city: order.city,
-    neighborhood: order.neighborhood,
-    serviceSummary: order.serviceSummary,
-    clientPaid: Boolean(order.clientPaid),
-    providerPayoutAmount: order.providerPayoutAmount ?? netPayout,
-    providerAccepted: Boolean(order.providerAccepted),
-    providerName: order.providerName || "",
-    serviceCompleted: Boolean(order.serviceCompleted),
-    payoutCompleted: Boolean(order.payoutCompleted),
-    clientFeedback: order.clientFeedback || null,
-    providerFeedback: order.providerFeedback || null,
-  };
-}
-
-export function toAdminOrderView(order) {
-  const baseAmount = Number(order.clientFinalAmount ?? order.clientAmount ?? 0);
-  const calc = calculatePayoutWithDiscount(baseAmount, 0.1);
-  return {
-    ...order,
-    feeAmount: calc.feeAmount,
-    calculatedNetPayout: calc.netPayout,
-  };
+export async function listOrdersSafe() {
+  try {
+    return await listOrders();
+  } catch {
+    return readLocalOrders();
+  }
 }
