@@ -31,6 +31,7 @@ export default function EscopoVoiceBox() {
   const [ajudanteCusto, setAjudanteCusto] = useState("");
   const [outrosCustos, setOutrosCustos] = useState("");
   const [result, setResult] = useState("");
+  const [replyText, setReplyText] = useState("");
   const [loading, setLoading] = useState(false);
   const [recording, setRecording] = useState(false);
   const [seconds, setSeconds] = useState(0);
@@ -90,6 +91,28 @@ export default function EscopoVoiceBox() {
     setImageData({ base64, mimeType: file.type || "image/jpeg", name: file.name });
   }
 
+
+  async function handleReplySubmit(e) {
+    e.preventDefault();
+    if (!replyText.trim() || loading || recording) return;
+    const combinedText = [
+      text.trim(),
+      result ? `Resposta anterior da IA:\n${result}` : "",
+      `Respostas às perguntas:\n${replyText.trim()}`
+    ].filter(Boolean).join("\n\n");
+
+    setText(combinedText);
+    const currentReply = replyText.trim();
+    setReplyText("");
+    await sendPayload({
+      role,
+      uf,
+      city,
+      stage: "refinar",
+      text: `${text.trim()}\nRespostas às perguntas: ${currentReply}`.trim()
+    }, "refinar");
+  }
+
   async function handleTextSubmit(e) {
     e.preventDefault();
     if (!text.trim() && !imageData) {
@@ -105,7 +128,7 @@ export default function EscopoVoiceBox() {
       return;
     }
     setErrorMsg("");
-    setResult("");
+    setResult(""); setReplyText("");
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       const types = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"];
@@ -160,10 +183,10 @@ export default function EscopoVoiceBox() {
       </div>
 
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 14 }}>
-        <button type="button" onClick={() => { setRole("client"); setResult(""); }} disabled={loading || recording} style={{ padding: "12px", borderRadius: 10, border: isClient ? "2px solid #2563eb" : "1px solid #cbd5e1", backgroundColor: isClient ? "#eff6ff" : "#f8fafc", color: isClient ? "#1d4ed8" : "#334155", fontWeight: 700, cursor: "pointer" }}>
+        <button type="button" onClick={() => { setRole("client"); setResult(""); setReplyText(""); }} disabled={loading || recording} style={{ padding: "12px", borderRadius: 10, border: isClient ? "2px solid #2563eb" : "1px solid #cbd5e1", backgroundColor: isClient ? "#eff6ff" : "#f8fafc", color: isClient ? "#1d4ed8" : "#334155", fontWeight: 700, cursor: "pointer" }}>
           Preciso de um Profissional
         </button>
-        <button type="button" onClick={() => { setRole("provider"); setResult(""); }} disabled={loading || recording} style={{ padding: "12px", borderRadius: 10, border: !isClient ? "2px solid #0f766e" : "1px solid #cbd5e1", backgroundColor: !isClient ? "#f0fdfa" : "#f8fafc", color: !isClient ? "#0f766e" : "#334155", fontWeight: 700, cursor: "pointer" }}>
+        <button type="button" onClick={() => { setRole("provider"); setResult(""); setReplyText(""); }} disabled={loading || recording} style={{ padding: "12px", borderRadius: 10, border: !isClient ? "2px solid #0f766e" : "1px solid #cbd5e1", backgroundColor: !isClient ? "#f0fdfa" : "#f8fafc", color: !isClient ? "#0f766e" : "#334155", fontWeight: 700, cursor: "pointer" }}>
           Prestador de serviço
         </button>
       </div>
@@ -245,6 +268,27 @@ export default function EscopoVoiceBox() {
             </button>
           </div>
           <div style={{ whiteSpace: "pre-wrap", lineHeight: 1.65, color: "#1e293b" }}>{result}</div>
+
+          <form onSubmit={handleReplySubmit} style={{ marginTop: 16, paddingTop: 14, borderTop: "1px solid #cbd5e1" }}>
+            <label style={{ display: "block", fontSize: "0.85rem", fontWeight: 700, color: "#1e293b", marginBottom: 6 }}>
+              Responder às perguntas para deixar mais exato
+            </label>
+            <textarea
+              rows={3}
+              value={replyText}
+              onChange={(e) => setReplyText(e.target.value)}
+              placeholder="Responda aqui as perguntas da IA do seu jeito..."
+              disabled={loading || recording}
+              style={{ width: "100%", padding: "10px", borderRadius: 8, border: "1px solid #94a3b8", fontSize: "0.95rem", boxSizing: "border-box", marginBottom: 8 }}
+            />
+            <button
+              type="submit"
+              disabled={loading || recording || !replyText.trim()}
+              style={{ padding: "10px 16px", borderRadius: 8, border: "none", backgroundColor: "#0f766e", color: "#fff", fontWeight: 700, cursor: "pointer" }}
+            >
+              {loading ? "Atualizando..." : "Enviar Respostas e Refinar"}
+            </button>
+          </form>
         </div>
       )}
     </div>
