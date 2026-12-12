@@ -34,7 +34,7 @@ function formatBRL(value) {
   return num.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 }
 
-export default function GestaoPedidosBox({ incomingDraft }) {
+export default function GestaoPedidosBox({ incomingDraft, selectedProvider = null }) {
   const [activeTab, setActiveTab] = useState("cliente");
   const [statusMessage, setStatusMessage] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
@@ -340,6 +340,17 @@ export default function GestaoPedidosBox({ incomingDraft }) {
 
   return (
     <section className="rounded-2xl border border-slate-800 bg-[#0d1424] p-5 sm:p-6 shadow-2xl">
+      {selectedProvider && (
+        <div className="mb-4 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs sm:text-sm text-amber-200 flex flex-wrap items-center justify-between gap-2">
+          <span>
+            Prestador vinculado ao pedido: <strong>{selectedProvider.name}</strong> ({selectedProvider.score} pts • {selectedProvider.availability})
+          </span>
+          <span>
+            Diária ref.: <strong>{formatBRL(selectedProvider.dailyRate)}</strong> • Repasse líquido (90%): <strong>{formatBRL(Math.round(selectedProvider.dailyRate * 0.9))}</strong>
+          </span>
+        </div>
+      )}
+
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800/80 pb-4">
         <div>
           <h2 className="text-lg sm:text-xl font-bold text-white">
