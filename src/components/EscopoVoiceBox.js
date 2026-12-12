@@ -105,10 +105,10 @@ export default function EscopoVoiceBox() {
       `Nova pergunta do usuário:\n${currentReply}`
     ].filter(Boolean).join("\n\n");
 
-    setReplyText("");
     await sendPayload({
       text: followUpPrompt,
     }, "refinar");
+    setReplyText("");
   }
 
   async function handleTextSubmit(e) {
