@@ -7,17 +7,7 @@ const UFS = [
   "PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"
 ];
 
-const QUICK_PROMPTS_CLIENT = [
-  "Tem umidade e mofo na parede perto do chão, quero saber como resolver e quanto custa em média.",
-  "Quero trocar o piso e o revestimento de um banheiro pequeno, qual a faixa de preço e prazo?",
-  "Preciso instalar tomadas, chuveiro e revisar a parte elétrica da casa."
-];
 
-const QUICK_PROMPTS_PROVIDER = [
-  "Cliente quer rebocar e pintar parede com umidade de 8 m² com acesso fácil.",
-  "Troca de piso cerâmico em cozinha de 12 m², só mão de obra, sem material incluso.",
-  "Instalação de ponto hidráulico e troca de registro, serviço rápido."
-];
 
 function fileToBase64(file) {
   return new Promise((resolve, reject) => {
@@ -155,7 +145,6 @@ export default function EscopoVoiceBox() {
   }
 
   const isClient = role === "client";
-  const quickPrompts = isClient ? QUICK_PROMPTS_CLIENT : QUICK_PROMPTS_PROVIDER;
 
   return (
     <div style={{ maxWidth: 820, margin: "1.5rem auto", padding: "1.5rem", fontFamily: "system-ui, sans-serif", backgroundColor: "#fff", border: "1px solid #e2e8f0", borderRadius: 14, boxShadow: "0 4px 20px rgba(0,0,0,0.06)" }}>
@@ -190,14 +179,6 @@ export default function EscopoVoiceBox() {
           <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 700, color: "#475569", marginBottom: 4 }}>Cidade (ajusta o valor local)</label>
           <input type="text" value={city} onChange={(e) => setCity(e.target.value)} placeholder="Ex.: Santos, Pouso Alegre..." disabled={loading || recording} style={{ width: "100%", padding: "10px", borderRadius: 8, border: "1px solid #cbd5e1", fontSize: "0.95rem", boxSizing: "border-box" }} />
         </div>
-        <div>
-          <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 700, color: "#475569", marginBottom: 4 }}>Momento do Serviço</label>
-          <select value={stage} onChange={(e) => setStage(e.target.value)} disabled={loading || recording} style={{ width: "100%", padding: "10px", borderRadius: 8, border: "1px solid #cbd5e1", fontSize: "0.95rem", backgroundColor: "#fff" }}>
-            <option value="diagnostico">1. Começando agora</option>
-            <option value="refinar">2. Respondendo detalhes</option>
-            <option value="vistoria">3. Conferindo entrega</option>
-          </select>
-        </div>
       </div>
 
       {!isClient && (
@@ -217,14 +198,6 @@ export default function EscopoVoiceBox() {
         </div>
       )}
 
-      <div style={{ marginBottom: 8, display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
-        <span style={{ fontSize: "0.78rem", color: "#64748b", fontWeight: 600 }}>Exemplos rápidos:</span>
-        {quickPrompts.map((qp, idx) => (
-          <button key={idx} type="button" onClick={() => setText(qp)} disabled={loading || recording} style={{ padding: "5px 10px", fontSize: "0.78rem", borderRadius: 999, border: "1px solid #cbd5e1", backgroundColor: "#f8fafc", color: "#334155", cursor: "pointer" }}>
-            {idx === 0 ? "Umidade / Parede" : idx === 1 ? "Piso / Acabamento" : "Elétrica / Hidráulica"}
-          </button>
-        ))}
-      </div>
 
       <form onSubmit={handleTextSubmit}>
         <textarea rows={3} style={{ width: "100%", padding: 12, marginBottom: 12, border: "1px solid #cbd5e1", borderRadius: 10, fontSize: "1rem", boxSizing: "border-box" }} placeholder={isClient ? "Fale ou escreva do seu jeito o que está acontecendo no imóvel..." : "Fale ou escreva o serviço, medidas, o que viu na foto ou o que vai entregar..."} value={text} onChange={(e) => setText(e.target.value)} disabled={loading || recording} />
