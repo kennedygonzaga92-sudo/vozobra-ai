@@ -6,6 +6,7 @@ import GestaoPedidosBox from "../components/GestaoPedidosBox";
 import PropostasMatchBox from "../components/PropostasMatchBox";
 import EstimativaEscopoBox from "../components/EstimativaEscopoBox";
 import PainelAgentesFase2Box from "../components/PainelAgentesFase2Box";
+import FluxoCustodiaBox from "../components/FluxoCustodiaBox";
 
 export default function HomePage() {
   const [draftOrder, setDraftOrder] = useState(null);
@@ -59,6 +60,8 @@ export default function HomePage() {
       )}
 
       <PainelAgentesFase2Box pedido={matchPedido} selectedProvider={selectedProvider} />
+
+      <FluxoCustodiaBox pedido={matchPedido} selectedProvider={selectedProvider} />
 
       <div id="central-pedidos">
         <GestaoPedidosBox incomingDraft={draftOrder} selectedProvider={selectedProvider} />
