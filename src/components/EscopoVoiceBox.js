@@ -32,6 +32,7 @@ export default function EscopoVoiceBox() {
   const [outrosCustos, setOutrosCustos] = useState("");
   const [result, setResult] = useState("");
   const [replyText, setReplyText] = useState("");
+  const [messages, setMessages] = useState([]);
   const [loading, setLoading] = useState(false);
   const [recording, setRecording] = useState(false);
   const [seconds, setSeconds] = useState(0);
@@ -75,8 +76,18 @@ export default function EscopoVoiceBox() {
         }),
       });
       const data = await res.json();
-      if (!res.ok) setErrorMsg(data?.error || "Não foi possível gerar agora. Tente novamente.");
-      else setResult(data.result || "");
+      if (!res.ok) {
+        setErrorMsg(data?.error || `Erro (${res.status}) ao consultar a IA.`);
+      } else {
+        const reply = (data.result || "").trim();
+        if (!reply) {
+          setErrorMsg("A IA retornou uma resposta vazia. Tente reformular a pergunta.");
+        } else {
+          setResult(reply);
+          setMessages((prev) => [...prev, { role: "assistant", text: reply }]);
+          setImageData(null);
+        }
+      }
     } catch {
       setErrorMsg("Sem conexão no momento. Confira a internet e tente de novo.");
     } finally {
@@ -97,18 +108,24 @@ export default function EscopoVoiceBox() {
     const currentReply = replyText.trim();
     if (!currentReply || loading || recording) return;
 
+    setMessages((prev) => [...prev, { role: "user", text: currentReply }]);
+    setReplyText("");
+
+    const recentHistory = messages
+      .slice(-6)
+      .map((m) => `${m.role === "user" ? "Usuário" : "IA"}: ${m.text}`)
+      .join("\n\n");
+
     const baseContext = text.trim() ? `Relato inicial:\n${text.trim()}` : "";
-    const prevAnswer = result ? `Última resposta da IA:\n${result}` : "";
     const followUpPrompt = [
       baseContext,
-      prevAnswer,
+      recentHistory ? `Histórico recente:\n${recentHistory}` : (result ? `Última resposta da IA:\n${result}` : ""),
       `Nova pergunta do usuário:\n${currentReply}`
     ].filter(Boolean).join("\n\n");
 
     await sendPayload({
       text: followUpPrompt,
     }, "refinar");
-    setReplyText("");
   }
 
   async function handleTextSubmit(e) {
@@ -117,6 +134,8 @@ export default function EscopoVoiceBox() {
       setErrorMsg("Escreva o que precisa, clique num exemplo rápido, anexe foto ou grave áudio.");
       return;
     }
+    const initialMsg = text.trim() || (imageData ? `[Enviou foto: ${imageData.name}]` : "");
+    setMessages([{ role: "user", text: initialMsg }]);
     await sendPayload({ text: text.trim() });
   }
 
@@ -260,21 +279,48 @@ export default function EscopoVoiceBox() {
         </div>
       )}
 
-      {result && (
+      {(result || messages.length > 0) && (
         <div style={{ marginTop: 12, marginBottom: 18, padding: "18px 20px", backgroundColor: "#f8fafc", borderRadius: 20, border: "1px solid #e3e3e3" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12, gap: 8, flexWrap: "wrap" }}>
             <span style={{ fontSize: "0.86rem", fontWeight: 700, color: "#1f1f1f" }}>
-              {isClient ? `Resposta do VozObra AI (${city} - ${uf})` : `Orçamento e Plano (${city} - ${uf})`}
+              {isClient ? `Conversa com o VozObra AI (${city} - ${uf})` : `Orçamento e Conversa (${city} - ${uf})`}
             </span>
-            <button
-              type="button"
-              onClick={copyResult}
-              style={{ padding: "6px 14px", backgroundColor: copied ? "#137333" : "#e8eaed", color: copied ? "#fff" : "#1f1f1f", border: "none", borderRadius: 999, fontSize: "0.82rem", fontWeight: 600, cursor: "pointer" }}
-            >
-              {copied ? "Copiado!" : "Copiar para WhatsApp"}
-            </button>
+            {result && (
+              <button
+                type="button"
+                onClick={copyResult}
+                style={{ padding: "6px 14px", backgroundColor: copied ? "#137333" : "#e8eaed", color: copied ? "#fff" : "#1f1f1f", border: "none", borderRadius: 999, fontSize: "0.82rem", fontWeight: 600, cursor: "pointer" }}
+              >
+                {copied ? "Copiado!" : "Copiar para WhatsApp"}
+              </button>
+            )}
           </div>
-          <div style={{ whiteSpace: "pre-wrap", lineHeight: 1.7, color: "#1f1f1f", fontSize: "0.97rem" }}>{result}</div>
+          {messages.length > 0 ? (
+            <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+              {messages.map((m, idx) => (
+                <div
+                  key={idx}
+                  style={{
+                    padding: "12px 14px",
+                    borderRadius: 14,
+                    backgroundColor: m.role === "user" ? "#e8f0fe" : "#ffffff",
+                    border: m.role === "user" ? "1px solid #c2d7fb" : "1px solid #e3e3e3",
+                    whiteSpace: "pre-wrap",
+                    lineHeight: 1.65,
+                    color: "#1f1f1f",
+                    fontSize: "0.95rem"
+                  }}
+                >
+                  <div style={{ fontSize: "0.75rem", fontWeight: 700, color: "#5f6368", marginBottom: 4 }}>
+                    {m.role === "user" ? "Você" : "VozObra AI"}
+                  </div>
+                  {m.text}
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div style={{ whiteSpace: "pre-wrap", lineHeight: 1.7, color: "#1f1f1f", fontSize: "0.97rem" }}>{result}</div>
+          )}
         </div>
       )}
 
@@ -332,7 +378,7 @@ export default function EscopoVoiceBox() {
             {result && (
               <button
                 type="button"
-                onClick={() => { setResult(""); setReplyText(""); }}
+                onClick={() => { setResult(""); setReplyText(""); setMessages([]); }}
                 disabled={loading || recording}
                 style={{ padding: "7px 12px", backgroundColor: "transparent", color: "#5f6368", border: "none", borderRadius: 999, fontSize: "0.83rem", fontWeight: 600, cursor: "pointer" }}
               >
