@@ -129,14 +129,20 @@ ${regionalContext}${profitContext}`;
     if (imageBase64) {
       parts.push({ inlineData: { data: imageBase64, mimeType: imageMimeType.split(";")[0] || "image/jpeg" } });
     }
-    parts.push({
-      text: textInput
+    const promptText = textInput
+      ? stage === "refinar"
         ? `Local: ${city || "-"} / ${uf || "-"} | Etapa: ${stage}
+Contexto e pergunta de acompanhamento:
+${textInput}
+
+Responda diretamente à pergunta ou ao novo detalhe enviado, mantendo coerência com o caso e sem fazer perguntas ao usuário.`
+        : `Local: ${city || "-"} / ${uf || "-"} | Etapa: ${stage}
 Relato/Detalhes: ${textInput}
 Gere a análise completa conforme o perfil e a etapa.`
-        : `Local: ${city || "-"} / ${uf || "-"} | Etapa: ${stage}
-Analise o áudio e/ou a imagem e gere a análise completa conforme o perfil e a etapa.`,
-    });
+      : `Local: ${city || "-"} / ${uf || "-"} | Etapa: ${stage}
+Analise o áudio e/ou a imagem e gere a análise completa conforme o perfil e a etapa.`;
+
+    parts.push({ text: promptText });
 
     const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
     const geminiRes = await fetch(url, {
@@ -145,6 +151,9 @@ Analise o áudio e/ou a imagem e gere a análise completa conforme o perfil e a 
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: systemPrompt }] },
         contents: [{ role: "user", parts }],
+        generationConfig: {
+          temperature: 0.4,
+        },
       }),
     });
 
