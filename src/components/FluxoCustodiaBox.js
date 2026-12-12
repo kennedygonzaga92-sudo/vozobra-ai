@@ -64,11 +64,33 @@ export default function FluxoCustodiaBox({
   }
 
   useEffect(() => {
-    if (currentPedido?.escrowStage) {
-      setStage(currentPedido.escrowStage);
-    } else {
-      setStage("reserva_custodia");
+    let active = true;
+    async function loadSavedStage() {
+      if (currentPedido?.escrowStage) {
+        setStage(currentPedido.escrowStage);
+        return;
+      }
+      if (!orderId) {
+        setStage("reserva_custodia");
+        return;
+      }
+      try {
+        const res = await fetch(`/api/escrow?orderId=${encodeURIComponent(orderId)}`);
+        const data = await res.json();
+        if (!active) return;
+        if (data?.ok && data?.found && data?.record?.current_stage) {
+          setStage(data.record.current_stage);
+        } else {
+          setStage("reserva_custodia");
+        }
+      } catch {
+        if (active) setStage("reserva_custodia");
+      }
     }
+    loadSavedStage();
+    return () => {
+      active = false;
+    };
   }, [orderId, currentPedido?.escrowStage]);
 
   useEffect(() => {
