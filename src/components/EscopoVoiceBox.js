@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 
 function blobToBase64(blob) {
   return new Promise((resolve, reject) => {
@@ -20,10 +20,20 @@ export default function EscopoVoiceBox() {
   const [result, setResult] = useState("");
   const [loading, setLoading] = useState(false);
   const [recording, setRecording] = useState(false);
+  const [seconds, setSeconds] = useState(0);
   const [errorMsg, setErrorMsg] = useState("");
 
   const mediaRecorderRef = useRef(null);
   const chunksRef = useRef([]);
+
+  useEffect(() => {
+    if (!recording) {
+      setSeconds(0);
+      return;
+    }
+    const timer = setInterval(() => setSeconds((s) => s + 1), 1000);
+    return () => clearInterval(timer);
+  }, [recording]);
 
   async function sendPayload(payload) {
     setLoading(true);
@@ -58,6 +68,7 @@ export default function EscopoVoiceBox() {
 
   async function startRecording() {
     setErrorMsg("");
+    setResult("");
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       const preferredTypes = [
@@ -104,7 +115,7 @@ export default function EscopoVoiceBox() {
       setRecording(true);
     } catch {
       setErrorMsg(
-        "Não foi possível acessar o microfone. Verifique a permissão no navegador e use HTTPS."
+        "Não foi possível acessar o microfone. Verifique a permissão no navegador."
       );
     }
   }
@@ -117,17 +128,38 @@ export default function EscopoVoiceBox() {
   }
 
   return (
-    <div style={{ maxWidth: 720, margin: "2rem auto", padding: "0 1rem" }}>
-      <h1>VozObra AI — Escopo Inteligente</h1>
-      <p>
-        Descreva o serviço que o cliente precisa por texto ou grave um áudio para
-        gerar o escopo técnico e base de orçamento.
+    <div
+      style={{
+        maxWidth: 720,
+        margin: "2.5rem auto",
+        padding: "1.5rem",
+        fontFamily: "system-ui, -apple-system, sans-serif",
+        backgroundColor: "#ffffff",
+        border: "1px solid #e5e7eb",
+        borderRadius: 12,
+        boxShadow: "0 2px 10px rgba(0,0,0,0.06)",
+      }}
+    >
+      <h1 style={{ fontSize: "1.5rem", fontWeight: 700, marginBottom: 6 }}>
+        VozObra AI — Escopo Inteligente
+      </h1>
+      <p style={{ color: "#4b5563", marginBottom: 16, lineHeight: 1.5 }}>
+        Descreva o serviço por texto ou clique em <strong>Gravar Áudio</strong>{" "}
+        para gerar o escopo técnico e a base de orçamento.
       </p>
 
       <form onSubmit={handleTextSubmit}>
         <textarea
           rows={4}
-          style={{ width: "100%", padding: 12, marginBottom: 12 }}
+          style={{
+            width: "100%",
+            padding: 12,
+            marginBottom: 14,
+            border: "1px solid #cbd5e1",
+            borderRadius: 8,
+            fontSize: "1rem",
+            boxSizing: "border-box",
+          }}
           placeholder="Ex.: Preciso levantar uma parede de 1 metro quadrado na área de serviço, com bloco e reboco."
           value={text}
           onChange={(e) => setText(e.target.value)}
@@ -135,8 +167,20 @@ export default function EscopoVoiceBox() {
         />
 
         <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
-          <button type="submit" disabled={loading || recording}>
-            {loading ? "Gerando..." : "Gerar Escopo com IA"}
+          <button
+            type="submit"
+            disabled={loading || recording}
+            style={{
+              padding: "10px 18px",
+              backgroundColor: loading || recording ? "#93c5fd" : "#2563eb",
+              color: "#ffffff",
+              border: "none",
+              borderRadius: 8,
+              fontWeight: 600,
+              cursor: loading || recording ? "not-allowed" : "pointer",
+            }}
+          >
+            {loading ? "Gerando escopo..." : "Gerar Escopo com IA"}
           </button>
 
           {!recording ? (
@@ -144,7 +188,15 @@ export default function EscopoVoiceBox() {
               type="button"
               onClick={startRecording}
               disabled={loading}
-              aria-label="Gravar áudio"
+              style={{
+                padding: "10px 18px",
+                backgroundColor: loading ? "#86efac" : "#16a34a",
+                color: "#ffffff",
+                border: "none",
+                borderRadius: 8,
+                fontWeight: 600,
+                cursor: loading ? "not-allowed" : "pointer",
+              }}
             >
               Gravar Áudio
             </button>
@@ -152,23 +204,43 @@ export default function EscopoVoiceBox() {
             <button
               type="button"
               onClick={stopRecording}
-              aria-label="Parar e enviar áudio"
+              style={{
+                padding: "10px 18px",
+                backgroundColor: "#dc2626",
+                color: "#ffffff",
+                border: "none",
+                borderRadius: 8,
+                fontWeight: 700,
+                cursor: "pointer",
+              }}
             >
-              Parar e Enviar Áudio
+              Parar e Enviar Áudio ({seconds}s)
             </button>
           )}
         </div>
       </form>
 
       {recording && (
-        <p style={{ marginTop: 12 }}>
-          Gravando áudio... fale claramente o serviço e as medidas, depois clique
-          em <strong>Parar e Enviar Áudio</strong>.
-        </p>
+        <div
+          style={{
+            marginTop: 14,
+            padding: "10px 14px",
+            backgroundColor: "#fef2f2",
+            border: "1px solid #fecaca",
+            borderRadius: 8,
+            color: "#991b1b",
+            fontWeight: 500,
+          }}
+        >
+          Gravando ({seconds}s)... fale perto do microfone e clique no botão
+          vermelho <strong>Parar e Enviar Áudio</strong> quando terminar.
+        </div>
       )}
 
       {errorMsg && (
-        <p style={{ marginTop: 12, color: "#b91c1c" }}>{errorMsg}</p>
+        <p style={{ marginTop: 14, color: "#b91c1c", fontWeight: 500 }}>
+          {errorMsg}
+        </p>
       )}
 
       {result && (
@@ -176,9 +248,11 @@ export default function EscopoVoiceBox() {
           style={{
             marginTop: 20,
             padding: 16,
-            border: "1px solid #d1d5db",
+            backgroundColor: "#f8fafc",
+            border: "1px solid #cbd5e1",
             borderRadius: 8,
             whiteSpace: "pre-wrap",
+            lineHeight: 1.6,
           }}
         >
           {result}
