@@ -37,6 +37,7 @@ export default function EscopoVoiceBox({ onSendToOrder }) {
   const [copied, setCopied] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
   const [imageData, setImageData] = useState(null);
+  const [aiDraft, setAiDraft] = useState(null);
 
   const mediaRecorderRef = useRef(null);
   const chunksRef = useRef([]);
@@ -82,6 +83,7 @@ export default function EscopoVoiceBox({ onSendToOrder }) {
           setErrorMsg("A IA retornou uma resposta vazia. Tente reformular a pergunta.");
         } else {
           setResult(reply);
+          if (data?.draft) setAiDraft(data.draft);
           setMessages((prev) => [...prev, { role: "assistant", text: reply }]);
           setImageData(null);
         }

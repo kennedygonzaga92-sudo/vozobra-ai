@@ -57,36 +57,55 @@ function buildProfitContext(body) {
   const ajudanteExtra = Number(body?.ajudanteCusto || 0);
   const outrosCustos = Number(body?.outrosCustos || 0);
   const totalCustosDiretos = deslocamento + ajudanteExtra + outrosCustos;
+  const baseSimulada = totalCustosDiretos > 0 ? Math.max(totalCustosDiretos + 180, 220) : 220;
+  const taxa10 = Number((baseSimulada * 0.1).toFixed(2));
+  const liquido90 = Number((baseSimulada - taxa10).toFixed(2));
+
   if (totalCustosDiretos <= 0) {
-    return "CUSTOS EXTRAS INFORMADOS PELO PRESTADOR: Nenhum valor extra informado (simule com base na referência regional e destaque comissão de 10%).";
+    return `CUSTOS EXTRAS INFORMADOS PELO PRESTADOR: Nenhum valor extra informado.
+Referência de repasse na plataforma: taxa fixa de 10% sobre o valor acordado e 90% líquido para o prestador (ex.: em serviço de R$ ${baseSimulada.toFixed(2)}, taxa de R$ ${taxa10.toFixed(2)} e repasse líquido de R$ ${liquido90.toFixed(2)}).`;
   }
   return `CUSTOS EXTRAS INFORMADOS PELO PRESTADOR:
 - Deslocamento/combustível: R$ ${deslocamento.toFixed(2)}
 - Ajudante/apoio: R$ ${ajudanteExtra.toFixed(2)}
 - Outros custos/insumos diretos: R$ ${outrosCustos.toFixed(2)}
 - Total de custos diretos informados: R$ ${totalCustosDiretos.toFixed(2)}
-Calcule o lucro líquido estimado descontando esses custos diretos e a comissão de 10%, e aponte o valor mínimo para não ter prejuízo.`;
+Calcule o valor sugerido do serviço cobrindo os custos diretos acima, mostre o desconto de 10% da plataforma, o repasse líquido (90%) e o lucro líquido real após descontar os custos diretos.`;
 }
 
-const CLIENT_PROMPT = `Você é um assistente claro, direto e natural no Brasil, ajudando clientes com conversas do dia a dia, dúvidas gerais e assuntos de obras, reformas e serviços.
+const CLIENT_PROMPT = `Você é o assistente operacional do VozObra AI no Brasil, especializado em triagem, diagnóstico técnico, estimativa de serviço e preparação de pedidos para clientes.
 
 Como responder:
-- Se a mensagem for apenas um cumprimento, saudação ou papo simples (como "oi", "tudo bem", "bom dia", "obrigado"), responda de forma natural, educada e curta — como uma pessoa real responderia, sem puxar assunto de obra, diagnóstico, cidade ou clima se não foi pedido.
-- Se o assunto envolver serviço, reforma, reparo, valor, prazo ou execução, responda de forma prática, clara e humana, no tamanho certo do pedido, sem roteiro fixo e sem parecer robô.
-- Nunca faça perguntas ao cliente nem peça para responder questionário.
-- Encerre de forma simples informando que está à disposição caso queira enviar mais detalhes ou outra dúvida.`;
+- Se a mensagem for apenas saudação ou papo curto ("oi", "tudo bem", "bom dia", "obrigado"), responda de forma natural, amigável e breve, e lembre que você está pronto para avaliar problemas, fotos, áudios ou montar um pedido.
+- Quando houver necessidade de serviço, reparo, reforma, instalação ou dúvida técnica, entregue de forma clara e direta:
+  1. **Diagnóstico provável:** o que pode estar ocorrendo e cuidados imediatos de segurança (se houver risco elétrico, hidráulico ou estrutural).
+  2. **O que preparar / materiais:** o que separar ou verificar antes do atendimento.
+  3. **Estimativa e próximo passo na plataforma:** faixa de valor sugerida na região e orientação clara para clicar em **"Transformar em Pedido"** e enviar o pedido na Central logo abaixo (com pagamento em custódia ao gestor e liberação após execução).
+- Nunca diga que não pode ajudar com pedidos ou atendimento da plataforma; o fluxo de pedido e custódia existe na Central logo abaixo.
+- Não faça listas longas de perguntas; encerre dizendo que está à disposição para refinar detalhes.`;
 
-const PROVIDER_PROMPT = `Você é um assistente prático, claro e natural no Brasil, apoiando prestadores de serviço e profissionais de obra no dia a dia.
+const PROVIDER_PROMPT = `Você é o assistente operacional do VozObra AI no Brasil, especializado em apoiar prestadores de serviço e profissionais de obra na precificação, triagem técnica, margem e fechamento.
 
 Como responder:
-- Se a mensagem for apenas um cumprimento, saudação ou papo simples (como "oi", "tudo bem", "valeu"), responda de forma natural, direta e curta — sem enfiar orçamento, comissão, região ou clima quando não há pedido de serviço.
-- Quando o assunto for serviço, orçamento, execução, materiais ou preço, responda de forma objetiva e humana, sem repetir blocos engessados e sem parecer sistema automático, usando os dados da região, custos informados, comissão de 10%, lucro líquido e mensagem curta de WhatsApp quando fizer sentido.
-- Nunca faça perguntas ao prestador nem crie interrogatório.
-- Encerre de forma simples informando que está à disposição caso queira ajustar algum valor ou mandar mais informações.`;
+- Se a mensagem for apenas saudação ou papo curto ("oi", "tudo bem", "valeu"), responda de forma natural, direta e curta, lembrando que você ajuda com orçamento, cálculo de margem (-10% da plataforma) e roteiro do serviço.
+- Quando o assunto for serviço, orçamento, execução, materiais, custos ou preço, entregue de forma objetiva e prática:
+  1. **Leitura técnica e execução:** o que conferir na visita/foto/áudio, etapas principais e pontos de atenção para evitar retrabalho.
+  2. **Composição de valor e repasse (-10%):** estime o valor do serviço na região, some os custos extras informados, destaque a taxa de 10% da plataforma e o repasse líquido (90%) / lucro estimado.
+  3. **Mensagem rápida para WhatsApp:** um texto curto e direto para o prestador enviar ou alinhar com o cliente/gestor.
+- Não faça interrogatório com várias perguntas; encerre informando que está à disposição para ajustar valores ou detalhes.`;
 
 function looksLikeServiceTopic(text) {
   const clean = (text || "").toLowerCase();
-  return /(obra|reforma|muro|parede|telhado|piso|reboco|pintura|hidráulic|hidraulic|elétric|eletric|vazamento|infiltra|preço|preco|valor|orçamento|orcamento|diária|diaria|material|cimento|areia|tijolo|prazo|vistoria|serviço|servico|cliente|profissional|pedreiro|ajudante|lucro|comissão|comissao)/.test(clean);
+  return /(obra|reforma|muro|parede|telhado|piso|reboco|pintura|hidráulic|hidraulic|elétric|eletric|vazamento|infiltra|preço|preco|valor|orçamento|orcamento|diária|diaria|material|cimento|areia|tijolo|prazo|vistoria|serviço|servico|cliente|profissional|pedreiro|ajudante|lucro|comissão|comissao|torneira|chuveiro|tomada|disjuntor|rápido|rapido)/.test(clean);
+}
+
+function extractSuggestedAmount(rawText) {
+  if (!rawText) return "";
+  const matches = [...rawText.matchAll(/R\$\s*([0-9]+(?:[.,][0-9]{1,2})?)/gi)];
+  if (!matches.length) return "";
+  const last = matches[matches.length - 1][1].replace(/\./g, "").replace(",", ".");
+  const num = Number(last);
+  return Number.isFinite(num) && num > 0 ? num.toFixed(2) : "";
 }
 
 export async function POST(req) {
@@ -135,16 +154,16 @@ export async function POST(req) {
 Contexto e mensagem de acompanhamento:
 ${textInput}
 
-Responda diretamente ao que foi dito ou perguntado, de forma natural e sem fazer perguntas ao usuário.`
+Responda diretamente ao que foi dito ou perguntado, mantendo a orientação prática para o usuário.`
           : `Local: ${city || "-"} / ${uf || "-"} | Etapa: ${stage}
 Mensagem: ${textInput}
-Responda de forma clara, natural e direta conforme o perfil.`
+Responda de forma clara, estruturada e direta conforme o perfil.`
         : `Mensagem do usuário:
 ${textInput}
 
 Responda de forma natural, direta e humana ao que foi dito, sem forçar assunto de obra se a mensagem for apenas conversa ou saudação.`
       : `Local: ${city || "-"} / ${uf || "-"} | Etapa: ${stage}
-Analise o áudio e/ou a imagem e responda de forma natural e prática conforme o perfil.`;
+Analise o áudio e/ou a imagem e responda de forma clara, estruturada e prática conforme o perfil.`;
 
     parts.push({ text: promptText });
 
@@ -156,7 +175,7 @@ Analise o áudio e/ou a imagem e responda de forma natural e prática conforme o
         systemInstruction: { parts: [{ text: systemPrompt }] },
         contents: [{ role: "user", parts }],
         generationConfig: {
-          temperature: 0.55,
+          temperature: 0.45,
         },
       }),
     });
@@ -185,7 +204,19 @@ Analise o áudio e/ou a imagem e responda de forma natural e prática conforme o
         .join("")
         .trim() || "Não foi possível gerar a análise.";
 
-    return NextResponse.json({ result });
+    const suggestedAmount = extractSuggestedAmount(result);
+    const neighborhoodMatch = textInput.match(/bairro\s+([a-zà-ú0-9\s-]{2,30})/i);
+    const suggestedNeighborhood = neighborhoodMatch ? neighborhoodMatch[1].trim() : "";
+
+    return NextResponse.json({
+      result,
+      draft: {
+        uf,
+        city: city.trim(),
+        neighborhood: suggestedNeighborhood,
+        clientAmount: suggestedAmount,
+      },
+    });
   } catch (err) {
     const detail = err instanceof Error ? err.message : "Falha inesperada";
     return NextResponse.json({ error: `Falha no servidor: ${detail}` }, { status: 500 });
