@@ -3,9 +3,11 @@
 import { useState } from "react";
 import EscopoVoiceBox from "../components/EscopoVoiceBox";
 import GestaoPedidosBox from "../components/GestaoPedidosBox";
+import PropostasMatchBox from "../components/PropostasMatchBox";
 
 export default function HomePage() {
   const [draftOrder, setDraftOrder] = useState(null);
+  const [selectedProvider, setSelectedProvider] = useState(null);
 
   function handleSendToOrder(draft) {
     setDraftOrder({ ...draft, _ts: Date.now() });
@@ -13,20 +15,44 @@ export default function HomePage() {
     if (el) el.scrollIntoView({ behavior: "smooth" });
   }
 
+  const matchPedido = draftOrder || {
+    city: "Pouso Alegre",
+    uf: "MG",
+    serviceSummary: "reforma cozinha e hidraulica",
+    clientAmount: 450,
+    availability: "esta semana",
+  };
+
   return (
     <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:px-8 space-y-6">
       <div className="rounded-xl border border-slate-800 bg-[#0d1424]/90 px-4 py-3 text-xs sm:text-sm text-slate-300 flex flex-wrap items-center justify-between gap-2">
         <span>
           <strong className="text-amber-400">Etapa 1:</strong> Fale, mande foto ou escreva o problema →{" "}
-          <strong className="text-amber-400">Etapa 2:</strong> Transforme em pedido com custódia →{" "}
-          <strong className="text-amber-400">Etapa 3:</strong> Repasse (-10%) e avaliação
+          <strong className="text-amber-400">Etapa 2:</strong> Compare match e transforme em pedido →{" "}
+          <strong className="text-amber-400">Etapa 3:</strong> Custódia, repasse (-10%) e avaliação
         </span>
       </div>
 
       <EscopoVoiceBox onSendToOrder={handleSendToOrder} />
 
+      <PropostasMatchBox
+        pedido={matchPedido}
+        onSelectProvider={(prov) => setSelectedProvider(prov)}
+      />
+
+      {selectedProvider && (
+        <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs sm:text-sm text-amber-200 flex flex-wrap items-center justify-between gap-2">
+          <span>
+            Profissional em destaque: <strong>{selectedProvider.name}</strong> ({selectedProvider.score} pts • {selectedProvider.availability})
+          </span>
+          <span>
+            Diária ref.: <strong>R$ {selectedProvider.dailyRate}</strong> • Líquido (90%): <strong>R$ {Math.round(selectedProvider.dailyRate * 0.9)}</strong>
+          </span>
+        </div>
+      )}
+
       <div id="central-pedidos">
-        <GestaoPedidosBox incomingDraft={draftOrder} />
+        <GestaoPedidosBox incomingDraft={draftOrder} selectedProvider={selectedProvider} />
       </div>
     </main>
   );
