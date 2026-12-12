@@ -5,12 +5,21 @@ const BASE_DIR = process.env.VERCEL ? "/tmp" : process.cwd();
 const DATA_DIR = path.join(BASE_DIR, "vozobra-data");
 const DB_FILE = path.join(DATA_DIR, "pedidos.json");
 
+function getCleanSupabaseUrl() {
+  const raw = String(process.env.SUPABASE_URL || "").trim();
+  return raw.replace(/\/+$/, "");
+}
+
+function getCleanServiceKey() {
+  return String(process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
+}
+
 function hasSupabaseConfig() {
-  return Boolean(process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY);
+  return Boolean(getCleanSupabaseUrl() && getCleanServiceKey());
 }
 
 function getSupabaseHeaders() {
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const key = getCleanServiceKey();
   return {
     apikey: key,
     Authorization: `Bearer ${key}`,
@@ -44,21 +53,41 @@ function writeLocalOrders(orders) {
   fs.writeFileSync(DB_FILE, JSON.stringify({ orders }, null, 2), "utf8");
 }
 
+function buildSupabaseFetchError(prefix, url, err) {
+  let host = "url-invalida";
+  try {
+    host = new URL(url).hostname;
+  } catch {
+    host = String(url).slice(0, 60);
+  }
+  const causeCode = err?.cause?.code || err?.cause?.message || "";
+  const msg = err instanceof Error ? err.message : "Erro desconhecido";
+  const detail = causeCode ? `${msg} [${causeCode}]` : msg;
+  return new Error(`${prefix} (host=${host}): ${detail}`);
+}
+
 export async function readAllOrders() {
   if (!hasSupabaseConfig()) {
     return readLocalOrders();
   }
 
-  const url = `${process.env.SUPABASE_URL}/rest/v1/vozobra_orders?select=id,data,updated_at&order=updated_at.desc`;
-  const res = await fetch(url, {
-    method: "GET",
-    headers: getSupabaseHeaders(),
-    cache: "no-store",
-  });
+  const baseUrl = getCleanSupabaseUrl();
+  const url = `${baseUrl}/rest/v1/vozobra_orders?select=id,data,updated_at&order=updated_at.desc`;
+
+  let res;
+  try {
+    res = await fetch(url, {
+      method: "GET",
+      headers: getSupabaseHeaders(),
+      cache: "no-store",
+    });
+  } catch (err) {
+    throw buildSupabaseFetchError("Falha de rede ao ler no Supabase", url, err);
+  }
 
   if (!res.ok) {
     const errText = await res.text();
-    throw new Error(`Falha ao ler pedidos no Supabase: ${errText}`);
+    throw new Error(`Falha ao ler pedidos no Supabase (${res.status}): ${errText}`);
   }
 
   const rows = await res.json();
@@ -79,16 +108,23 @@ export async function writeAllOrders(orders) {
     updated_at: order.createdAt || nowIso,
   }));
 
-  const url = `${process.env.SUPABASE_URL}/rest/v1/vozobra_orders?on_conflict=id`;
-  const res = await fetch(url, {
-    method: "POST",
-    headers: getSupabaseHeaders(),
-    body: JSON.stringify(payload),
-  });
+  const baseUrl = getCleanSupabaseUrl();
+  const url = `${baseUrl}/rest/v1/vozobra_orders?on_conflict=id`;
+
+  let res;
+  try {
+    res = await fetch(url, {
+      method: "POST",
+      headers: getSupabaseHeaders(),
+      body: JSON.stringify(payload),
+    });
+  } catch (err) {
+    throw buildSupabaseFetchError("Falha de rede ao gravar no Supabase", url, err);
+  }
 
   if (!res.ok) {
     const errText = await res.text();
-    throw new Error(`Falha ao gravar pedidos no Supabase: ${errText}`);
+    throw new Error(`Falha ao gravar pedidos no Supabase (${res.status}): ${errText}`);
   }
 }
 
