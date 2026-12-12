@@ -170,127 +170,204 @@ export default function EscopoVoiceBox() {
   const isClient = role === "client";
 
   return (
-    <div style={{ maxWidth: 820, margin: "1.5rem auto", padding: "1.5rem", fontFamily: "system-ui, sans-serif", backgroundColor: "#fff", border: "1px solid #e2e8f0", borderRadius: 14, boxShadow: "0 4px 20px rgba(0,0,0,0.06)" }}>
-      <h1 style={{ fontSize: "1.65rem", fontWeight: 800, marginBottom: 4, color: "#0f172a" }}>VozObra AI</h1>
-      <p style={{ color: "#475569", marginBottom: 12 }}>Simples de usar: escolha seu perfil, fale ou escreva como na conversa e receba tudo pronto.</p>
-
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", fontSize: "0.82rem", color: "#334155", backgroundColor: "#f8fafc", padding: "8px 12px", borderRadius: 8, marginBottom: 14, border: "1px solid #e2e8f0" }}>
-        <span><strong>1.</strong> Escolha Cliente ou Prestador</span>
-        <span>•</span>
-        <span><strong>2.</strong> Informe Estado e Cidade</span>
-        <span>•</span>
-        <span><strong>3.</strong> Escreva, grave áudio ou mande foto</span>
+    <div style={{ maxWidth: 820, margin: "1.5rem auto", padding: "1.25rem 1.5rem 2rem", fontFamily: "system-ui, -apple-system, sans-serif", backgroundColor: "#ffffff", color: "#1f1f1f", borderRadius: 24, border: "1px solid #e3e3e3" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, marginBottom: 14 }}>
+        <div>
+          <h1 style={{ fontSize: "1.5rem", fontWeight: 600, margin: 0, color: "#1f1f1f", letterSpacing: "-0.01em" }}>VozObra AI</h1>
+          <p style={{ color: "#5f6368", margin: "4px 0 0", fontSize: "0.92rem" }}>
+            Fale, escreva ou mande foto. Resposta direta e à disposição para o que precisar.
+          </p>
+        </div>
+        <span style={{ fontSize: "0.78rem", fontWeight: 600, color: "#0b57d0", backgroundColor: "#e8f0fe", padding: "5px 12px", borderRadius: 999 }}>
+          {isClient ? "Modo Cliente" : "Modo Prestador"}
+        </span>
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 14 }}>
-        <button type="button" onClick={() => { setRole("client"); setResult(""); setReplyText(""); }} disabled={loading || recording} style={{ padding: "12px", borderRadius: 10, border: isClient ? "2px solid #2563eb" : "1px solid #cbd5e1", backgroundColor: isClient ? "#eff6ff" : "#f8fafc", color: isClient ? "#1d4ed8" : "#334155", fontWeight: 700, cursor: "pointer" }}>
+      <div style={{ display: "inline-flex", gap: 8, flexWrap: "wrap", marginBottom: 16 }}>
+        <button
+          type="button"
+          onClick={() => { setRole("client"); setResult(""); setReplyText(""); }}
+          disabled={loading || recording}
+          style={{
+            padding: "8px 16px",
+            borderRadius: 999,
+            border: isClient ? "1px solid #0b57d0" : "1px solid #dadce0",
+            backgroundColor: isClient ? "#e8f0fe" : "#f8f9fa",
+            color: isClient ? "#0b57d0" : "#3c4043",
+            fontWeight: 600,
+            fontSize: "0.88rem",
+            cursor: "pointer"
+          }}
+        >
           Preciso de um Profissional
         </button>
-        <button type="button" onClick={() => { setRole("provider"); setResult(""); setReplyText(""); }} disabled={loading || recording} style={{ padding: "12px", borderRadius: 10, border: !isClient ? "2px solid #0f766e" : "1px solid #cbd5e1", backgroundColor: !isClient ? "#f0fdfa" : "#f8fafc", color: !isClient ? "#0f766e" : "#334155", fontWeight: 700, cursor: "pointer" }}>
+        <button
+          type="button"
+          onClick={() => { setRole("provider"); setResult(""); setReplyText(""); }}
+          disabled={loading || recording}
+          style={{
+            padding: "8px 16px",
+            borderRadius: 999,
+            border: !isClient ? "1px solid #00695c" : "1px solid #dadce0",
+            backgroundColor: !isClient ? "#e0f2f1" : "#f8f9fa",
+            color: !isClient ? "#00695c" : "#3c4043",
+            fontWeight: 600,
+            fontSize: "0.88rem",
+            cursor: "pointer"
+          }}
+        >
           Prestador de serviço
         </button>
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "105px 1fr 185px", gap: 10, marginBottom: 14 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "110px 1fr", gap: 10, marginBottom: 14 }}>
         <div>
-          <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 700, color: "#475569", marginBottom: 4 }}>Estado</label>
-          <select value={uf} onChange={(e) => setUf(e.target.value)} disabled={loading || recording} style={{ width: "100%", padding: "10px", borderRadius: 8, border: "1px solid #cbd5e1", fontSize: "0.95rem", backgroundColor: "#fff" }}>
+          <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 600, color: "#5f6368", marginBottom: 4 }}>Estado</label>
+          <select
+            value={uf}
+            onChange={(e) => setUf(e.target.value)}
+            disabled={loading || recording}
+            style={{ width: "100%", padding: "9px 12px", borderRadius: 12, border: "1px solid #dadce0", fontSize: "0.92rem", backgroundColor: "#f8f9fa", color: "#1f1f1f" }}
+          >
             {UFS.map((u) => <option key={u} value={u}>{u}</option>)}
           </select>
         </div>
         <div>
-          <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 700, color: "#475569", marginBottom: 4 }}>Cidade (ajusta o valor local)</label>
-          <input type="text" value={city} onChange={(e) => setCity(e.target.value)} placeholder="Ex.: Santos, Pouso Alegre..." disabled={loading || recording} style={{ width: "100%", padding: "10px", borderRadius: 8, border: "1px solid #cbd5e1", fontSize: "0.95rem", boxSizing: "border-box" }} />
+          <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 600, color: "#5f6368", marginBottom: 4 }}>Cidade</label>
+          <input
+            type="text"
+            value={city}
+            onChange={(e) => setCity(e.target.value)}
+            placeholder="Ex.: Santos, Pouso Alegre..."
+            disabled={loading || recording}
+            style={{ width: "100%", padding: "9px 14px", borderRadius: 12, border: "1px solid #dadce0", fontSize: "0.92rem", backgroundColor: "#f8f9fa", color: "#1f1f1f", boxSizing: "border-box" }}
+          />
         </div>
       </div>
 
       {!isClient && (
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 10, marginBottom: 14, padding: 12, backgroundColor: "#f0fdfa", border: "1px solid #99f6e4", borderRadius: 10 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: 10, marginBottom: 16, padding: 12, backgroundColor: "#f0f4f9", borderRadius: 16 }}>
           <div>
-            <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 700, color: "#0f766e", marginBottom: 4 }}>Ida e volta / gasolina (R$)</label>
-            <input type="number" min="0" step="1" value={deslocamento} onChange={(e) => setDeslocamento(e.target.value)} placeholder="0" disabled={loading || recording} style={{ width: "100%", padding: "8px", borderRadius: 6, border: "1px solid #cbd5e1", boxSizing: "border-box" }} />
+            <label style={{ display: "block", fontSize: "0.76rem", fontWeight: 600, color: "#444746", marginBottom: 4 }}>Ida e volta / gasolina (R$)</label>
+            <input type="number" min="0" step="1" value={deslocamento} onChange={(e) => setDeslocamento(e.target.value)} placeholder="0" disabled={loading || recording} style={{ width: "100%", padding: "8px 10px", borderRadius: 10, border: "1px solid #dadce0", backgroundColor: "#fff", boxSizing: "border-box" }} />
           </div>
           <div>
-            <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 700, color: "#0f766e", marginBottom: 4 }}>Ajudante (R$)</label>
-            <input type="number" min="0" step="1" value={ajudanteCusto} onChange={(e) => setAjudanteCusto(e.target.value)} placeholder="0" disabled={loading || recording} style={{ width: "100%", padding: "8px", borderRadius: 6, border: "1px solid #cbd5e1", boxSizing: "border-box" }} />
+            <label style={{ display: "block", fontSize: "0.76rem", fontWeight: 600, color: "#444746", marginBottom: 4 }}>Ajudante (R$)</label>
+            <input type="number" min="0" step="1" value={ajudanteCusto} onChange={(e) => setAjudanteCusto(e.target.value)} placeholder="0" disabled={loading || recording} style={{ width: "100%", padding: "8px 10px", borderRadius: 10, border: "1px solid #dadce0", backgroundColor: "#fff", boxSizing: "border-box" }} />
           </div>
           <div>
-            <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 700, color: "#0f766e", marginBottom: 4 }}>Outros gastos (R$)</label>
-            <input type="number" min="0" step="1" value={outrosCustos} onChange={(e) => setOutrosCustos(e.target.value)} placeholder="0" disabled={loading || recording} style={{ width: "100%", padding: "8px", borderRadius: 6, border: "1px solid #cbd5e1", boxSizing: "border-box" }} />
+            <label style={{ display: "block", fontSize: "0.76rem", fontWeight: 600, color: "#444746", marginBottom: 4 }}>Outros gastos (R$)</label>
+            <input type="number" min="0" step="1" value={outrosCustos} onChange={(e) => setOutrosCustos(e.target.value)} placeholder="0" disabled={loading || recording} style={{ width: "100%", padding: "8px 10px", borderRadius: 10, border: "1px solid #dadce0", backgroundColor: "#fff", boxSizing: "border-box" }} />
           </div>
         </div>
       )}
 
-
-      <form onSubmit={handleTextSubmit}>
-        <textarea rows={3} style={{ width: "100%", padding: 12, marginBottom: 12, border: "1px solid #cbd5e1", borderRadius: 10, fontSize: "1rem", boxSizing: "border-box" }} placeholder={isClient ? "Fale ou escreva do seu jeito o que está acontecendo no imóvel..." : "Fale ou escreva o serviço, medidas, o que viu na foto ou o que vai entregar..."} value={text} onChange={(e) => setText(e.target.value)} disabled={loading || recording} />
-
-        <div style={{ marginBottom: 14, display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-          <label style={{ padding: "8px 14px", backgroundColor: "#f1f5f9", border: "1px solid #cbd5e1", borderRadius: 8, cursor: "pointer", fontSize: "0.9rem", fontWeight: 600, color: "#334155" }}>
-            Anexar Foto (opcional)
-            <input type="file" accept="image/*" onChange={handlePhotoChange} disabled={loading || recording} style={{ display: "none" }} />
-          </label>
-          {imageData && <span style={{ fontSize: "0.85rem", color: "#0f766e", fontWeight: 600 }}>Foto: {imageData.name} <button type="button" onClick={() => setImageData(null)} style={{ marginLeft: 6, color: "#dc2626", background: "none", border: "none", cursor: "pointer" }}>Remover</button></span>}
-        </div>
-
-        <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-          <button type="submit" disabled={loading || recording} style={{ padding: "11px 20px", backgroundColor: isClient ? "#2563eb" : "#0f766e", color: "#fff", border: "none", borderRadius: 10, fontWeight: 700, cursor: loading || recording ? "not-allowed" : "pointer" }}>
-            {loading ? "Montando resposta..." : isClient ? "Ver Estimativa e Dicas" : "Gerar Orçamento e Proposta"}
-          </button>
-
-          {result && text.trim() && (
-            <button type="button" onClick={() => { setStage("refinar"); sendPayload({ text: text.trim() }, "refinar"); }} disabled={loading || recording} style={{ padding: "11px 16px", backgroundColor: "#334155", color: "#fff", border: "none", borderRadius: 10, fontWeight: 700, cursor: loading || recording ? "not-allowed" : "pointer" }}>
-              Atualizar com Essa Resposta
-            </button>
-          )}
-
-          {!recording ? (
-            <button type="button" onClick={startRecording} disabled={loading} style={{ padding: "11px 20px", backgroundColor: "#16a34a", color: "#fff", border: "none", borderRadius: 10, fontWeight: 700, cursor: loading ? "not-allowed" : "pointer" }}>
-              Gravar Áudio
-            </button>
-          ) : (
-            <button type="button" onClick={stopRecording} style={{ padding: "11px 20px", backgroundColor: "#dc2626", color: "#fff", border: "none", borderRadius: 10, fontWeight: 700, cursor: "pointer" }}>
-              Parar e Enviar ({seconds}s)
-            </button>
-          )}
-        </div>
-      </form>
-
-      {recording && <div style={{ marginTop: 14, padding: 12, backgroundColor: "#fef2f2", border: "1px solid #fecaca", borderRadius: 8, color: "#991b1b", fontWeight: 600 }}>Gravando ({seconds}s)... fale naturalmente e clique no botão vermelho para enviar.</div>}
-      {errorMsg && <p style={{ marginTop: 14, color: "#b91c1c", fontWeight: 600 }}>{errorMsg}</p>}
-
       {result && (
-        <div style={{ marginTop: 22, padding: 18, backgroundColor: "#f8fafc", border: "1px solid #cbd5e1", borderRadius: 12 }}>
+        <div style={{ marginTop: 12, marginBottom: 18, padding: "18px 20px", backgroundColor: "#f8fafc", borderRadius: 20, border: "1px solid #e3e3e3" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12, gap: 8, flexWrap: "wrap" }}>
-            <strong style={{ color: "#0f172a" }}>{isClient ? `Resposta para Você (${city} - ${uf})` : `Orçamento e Plano (${city} - ${uf})`}</strong>
-            <button type="button" onClick={copyResult} style={{ padding: "6px 12px", backgroundColor: copied ? "#16a34a" : "#0f172a", color: "#fff", border: "none", borderRadius: 6, fontSize: "0.85rem", fontWeight: 600, cursor: "pointer" }}>
+            <span style={{ fontSize: "0.86rem", fontWeight: 700, color: "#1f1f1f" }}>
+              {isClient ? `Resposta do VozObra AI (${city} - ${uf})` : `Orçamento e Plano (${city} - ${uf})`}
+            </span>
+            <button
+              type="button"
+              onClick={copyResult}
+              style={{ padding: "6px 14px", backgroundColor: copied ? "#137333" : "#e8eaed", color: copied ? "#fff" : "#1f1f1f", border: "none", borderRadius: 999, fontSize: "0.82rem", fontWeight: 600, cursor: "pointer" }}
+            >
               {copied ? "Copiado!" : "Copiar para WhatsApp"}
             </button>
           </div>
-          <div style={{ whiteSpace: "pre-wrap", lineHeight: 1.65, color: "#1e293b" }}>{result}</div>
-
-          <form onSubmit={handleReplySubmit} style={{ marginTop: 16, paddingTop: 14, borderTop: "1px solid #cbd5e1" }}>
-            <label style={{ display: "block", fontSize: "0.85rem", fontWeight: 700, color: "#1e293b", marginBottom: 6 }}>
-              Perguntar para a IA (cliente ou prestador)
-            </label>
-            <textarea
-              rows={3}
-              value={replyText}
-              onChange={(e) => setReplyText(e.target.value)}
-              placeholder="Escreva aqui sua dúvida ou pergunta para a IA..."
-              disabled={loading || recording}
-              style={{ width: "100%", padding: "10px", borderRadius: 8, border: "1px solid #94a3b8", fontSize: "0.95rem", boxSizing: "border-box", marginBottom: 8 }}
-            />
-            <button
-              type="submit"
-              disabled={loading || recording || !replyText.trim()}
-              style={{ padding: "10px 16px", borderRadius: 8, border: "none", backgroundColor: "#0f766e", color: "#fff", fontWeight: 700, cursor: "pointer" }}
-            >
-              {loading ? "Atualizando..." : "Perguntar para a IA"}
-            </button>
-          </form>
+          <div style={{ whiteSpace: "pre-wrap", lineHeight: 1.7, color: "#1f1f1f", fontSize: "0.97rem" }}>{result}</div>
         </div>
       )}
+
+      <form onSubmit={result ? handleReplySubmit : handleTextSubmit} style={{ backgroundColor: "#f0f4f9", borderRadius: 24, padding: "14px 16px 12px", border: "1px solid #e0e6ed" }}>
+        <textarea
+          rows={3}
+          style={{ width: "100%", padding: "4px 2px", marginBottom: 10, border: "none", backgroundColor: "transparent", outline: "none", fontSize: "0.98rem", color: "#1f1f1f", resize: "vertical", boxSizing: "border-box" }}
+          placeholder={
+            result
+              ? "Pergunte para a IA o que quiser ou envie mais detalhes..."
+              : isClient
+              ? "Fale ou escreva o que está acontecendo e o que você precisa..."
+              : "Fale ou escreva o serviço, dúvidas, valores ou o que você precisa..."
+          }
+          value={result ? replyText : text}
+          onChange={(e) => (result ? setReplyText(e.target.value) : setText(e.target.value))}
+          disabled={loading || recording}
+        />
+
+        {imageData && (
+          <div style={{ marginBottom: 10, fontSize: "0.84rem", color: "#0b57d0", fontWeight: 600 }}>
+            Foto anexada: {imageData.name}{" "}
+            <button type="button" onClick={() => setImageData(null)} style={{ marginLeft: 6, color: "#b3261e", background: "none", border: "none", cursor: "pointer", fontWeight: 600 }}>
+              Remover
+            </button>
+          </div>
+        )}
+
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+            <label style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "7px 14px", backgroundColor: "#ffffff", border: "1px solid #dadce0", borderRadius: 999, cursor: "pointer", fontSize: "0.85rem", fontWeight: 600, color: "#3c4043" }}>
+              <span>+ Foto</span>
+              <input type="file" accept="image/*" onChange={handlePhotoChange} disabled={loading || recording} style={{ display: "none" }} />
+            </label>
+
+            {!recording ? (
+              <button
+                type="button"
+                onClick={startRecording}
+                disabled={loading}
+                style={{ padding: "7px 14px", backgroundColor: "#ffffff", color: "#1f1f1f", border: "1px solid #dadce0", borderRadius: 999, fontSize: "0.85rem", fontWeight: 600, cursor: loading ? "not-allowed" : "pointer" }}
+              >
+                Áudio
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={stopRecording}
+                style={{ padding: "7px 14px", backgroundColor: "#d93025", color: "#fff", border: "none", borderRadius: 999, fontSize: "0.85rem", fontWeight: 600, cursor: "pointer" }}
+              >
+                Parar ({seconds}s)
+              </button>
+            )}
+
+            {result && (
+              <button
+                type="button"
+                onClick={() => { setResult(""); setReplyText(""); }}
+                disabled={loading || recording}
+                style={{ padding: "7px 12px", backgroundColor: "transparent", color: "#5f6368", border: "none", borderRadius: 999, fontSize: "0.83rem", fontWeight: 600, cursor: "pointer" }}
+              >
+                Nova consulta
+              </button>
+            )}
+          </div>
+
+          <button
+            type="submit"
+            disabled={loading || recording || (result ? !replyText.trim() : (!text.trim() && !imageData))}
+            style={{
+              padding: "9px 18px",
+              backgroundColor: "#0b57d0",
+              color: "#fff",
+              border: "none",
+              borderRadius: 999,
+              fontWeight: 600,
+              fontSize: "0.88rem",
+              cursor: loading || recording ? "not-allowed" : "pointer"
+            }}
+          >
+            {loading ? "Respondendo..." : result ? "Perguntar para a IA" : isClient ? "Enviar" : "Gerar resposta"}
+          </button>
+        </div>
+      </form>
+
+      {recording && (
+        <div style={{ marginTop: 12, padding: "10px 14px", backgroundColor: "#fce8e6", borderRadius: 14, color: "#a50e0e", fontSize: "0.88rem", fontWeight: 600 }}>
+          Gravando ({seconds}s)... fale naturalmente e clique em Parar para enviar.
+        </div>
+      )}
+      {errorMsg && <p style={{ marginTop: 12, color: "#b3261e", fontSize: "0.9rem", fontWeight: 600 }}>{errorMsg}</p>}
     </div>
   );
 }
