@@ -1,10 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-
-function formatBRL(v) {
-  return Number(v || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-}
+import { formatBRL } from "@/lib/marketplaceConstants";
 
 export default function PainelAgentesFase2Box({ pedido = {}, selectedProvider = null }) {
   const [negotiation, setNegotiation] = useState(null);
