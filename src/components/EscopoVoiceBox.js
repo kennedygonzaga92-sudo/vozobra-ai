@@ -172,10 +172,10 @@ export default function EscopoVoiceBox() {
 
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 14 }}>
         <button type="button" onClick={() => { setRole("client"); setResult(""); }} disabled={loading || recording} style={{ padding: "12px", borderRadius: 10, border: isClient ? "2px solid #2563eb" : "1px solid #cbd5e1", backgroundColor: isClient ? "#eff6ff" : "#f8fafc", color: isClient ? "#1d4ed8" : "#334155", fontWeight: 700, cursor: "pointer" }}>
-          Sou Cliente (Quero Pedir / Tirar Dúvida)
+          Preciso de um Profissional
         </button>
         <button type="button" onClick={() => { setRole("provider"); setResult(""); }} disabled={loading || recording} style={{ padding: "12px", borderRadius: 10, border: !isClient ? "2px solid #0f766e" : "1px solid #cbd5e1", backgroundColor: !isClient ? "#f0fdfa" : "#f8fafc", color: !isClient ? "#0f766e" : "#334155", fontWeight: 700, cursor: "pointer" }}>
-          Sou Prestador (Quero Orçar / Lucrar)
+          Prestador de serviço
         </button>
       </div>
 
