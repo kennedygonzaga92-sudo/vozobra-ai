@@ -38,9 +38,22 @@ export default function EscopoVoiceBox({ onSendToOrder }) {
   const [errorMsg, setErrorMsg] = useState("");
   const [imageData, setImageData] = useState(null);
   const [aiDraft, setAiDraft] = useState(null);
+  const responseBoxRef = useRef(null);
 
   const mediaRecorderRef = useRef(null);
   const chunksRef = useRef([]);
+
+
+  useEffect(() => {
+    if (!result) return;
+    const el = responseBoxRef.current;
+    if (el) {
+      el.scrollIntoView({ behavior: "smooth", block: "start" });
+      if (typeof el.scrollTop === "number") {
+        el.scrollTop = 0;
+      }
+    }
+  }, [result]);
 
   useEffect(() => {
     if (!recording) { setSeconds(0); return; }
@@ -414,7 +427,7 @@ export default function EscopoVoiceBox({ onSendToOrder }) {
         </div>
 
         <div className="flex flex-col justify-between rounded-xl border border-slate-800 bg-[#11192d] p-4 lg:col-span-7">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3" ref={responseBoxRef}>
             <span className="text-sm font-semibold text-slate-200">
               {isClient
                 ? `Diagnóstico e Orientação (${city || "Cidade"} - ${uf})`
