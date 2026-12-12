@@ -94,22 +94,20 @@ export default function EscopoVoiceBox() {
 
   async function handleReplySubmit(e) {
     e.preventDefault();
-    if (!replyText.trim() || loading || recording) return;
-    const combinedText = [
-      text.trim(),
-      result ? `Resposta anterior da IA:\n${result}` : "",
-      `Respostas às perguntas:\n${replyText.trim()}`
+    const currentReply = replyText.trim();
+    if (!currentReply || loading || recording) return;
+
+    const baseContext = text.trim() ? `Relato inicial:\n${text.trim()}` : "";
+    const prevAnswer = result ? `Última resposta da IA:\n${result}` : "";
+    const followUpPrompt = [
+      baseContext,
+      prevAnswer,
+      `Nova pergunta do usuário:\n${currentReply}`
     ].filter(Boolean).join("\n\n");
 
-    setText(combinedText);
-    const currentReply = replyText.trim();
     setReplyText("");
     await sendPayload({
-      role,
-      uf,
-      city,
-      stage: "refinar",
-      text: `${text.trim()}\nPergunta para a IA: ${currentReply}`.trim()
+      text: followUpPrompt,
     }, "refinar");
   }
 
