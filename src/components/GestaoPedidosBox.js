@@ -12,6 +12,23 @@ const STATUS_LABELS = {
   reprovado: "Pedido cancelado/reprovado",
 };
 
+const ORDER_STEPS = [
+  { key: "criado", label: "Criado" },
+  { key: "pago", label: "Pago / Custódia" },
+  { key: "execucao", label: "Em Execução" },
+  { key: "repasse", label: "Repasse (-10%)" },
+  { key: "avaliado", label: "Avaliado" },
+];
+
+function getStepIndex(order) {
+  if (!order) return 0;
+  if (order.clientFeedback && order.providerFeedback) return 4;
+  if (order.payoutCompleted || order.status === "repasse_concluido") return 3;
+  if (order.serviceCompleted || order.providerAccepted || order.status === "em_execucao" || order.status === "servico_finalizado" || order.status === "valor_informado_cliente") return 2;
+  if (order.clientPaid || order.status === "aprovado_para_prestador") return 1;
+  return 0;
+}
+
 function formatBRL(value) {
   const num = Number(value || 0);
   return num.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -306,25 +323,34 @@ export default function GestaoPedidosBox() {
     });
   }, [adminOrders, adminFilter, adminSearch]);
 
+  const grossPreview = Number(clientAmount || finalAmount || 200);
+  const feePreview = Number((grossPreview * 0.1).toFixed(2));
+  const netPreview = Number((grossPreview - feePreview).toFixed(2));
+
   return (
-    <section className="mt-8 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-      <div className="mb-5">
-        <h2 className="text-xl font-bold text-slate-900">
-          Central de pedidos, aprovação, repasse (-10%) e feedback
-        </h2>
-        <p className="mt-1 text-sm text-slate-600">
-          Cliente paga a você primeiro, você seleciona o prestador e repassa após a conclusão com 10% de desconto.
-        </p>
+    <section className="rounded-2xl border border-slate-800 bg-[#0d1424] p-5 sm:p-6 shadow-2xl">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800/80 pb-4">
+        <div>
+          <h2 className="text-lg sm:text-xl font-bold text-white">
+            Central de pedidos, aprovação, repasse (-10%) e feedback
+          </h2>
+          <p className="mt-1 text-xs sm:text-sm text-slate-400">
+            Cliente paga em custódia, o gestor seleciona o prestador e libera o repasse líquido após conclusão (-10%).
+          </p>
+        </div>
+        <span className="rounded-full border border-amber-400/30 bg-amber-500/10 px-3 py-1 text-xs font-semibold text-amber-300">
+          Taxa fixa: 10% • Repasse: 90%
+        </span>
       </div>
 
-      <div className="mb-6 flex flex-wrap gap-2">
+      <div className="mt-5 flex flex-wrap gap-2">
         <button
           type="button"
           onClick={() => setActiveTab("cliente")}
-          className={`rounded-lg px-4 py-2 text-sm font-medium ${
+          className={`rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold transition ${
             activeTab === "cliente"
-              ? "bg-slate-900 text-white"
-              : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+              ? "bg-amber-500 text-slate-950 shadow"
+              : "border border-slate-800 bg-[#11192d] text-slate-300 hover:border-amber-400/40 hover:text-white"
           }`}
         >
           Cliente (Pedir e avaliar)
@@ -335,10 +361,10 @@ export default function GestaoPedidosBox() {
             setActiveTab("prestador");
             loadProviderOrders();
           }}
-          className={`rounded-lg px-4 py-2 text-sm font-medium ${
+          className={`rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold transition ${
             activeTab === "prestador"
-              ? "bg-slate-900 text-white"
-              : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+              ? "bg-amber-500 text-slate-950 shadow"
+              : "border border-slate-800 bg-[#11192d] text-slate-300 hover:border-amber-400/40 hover:text-white"
           }`}
         >
           Prestador (Vagas e feedback)
@@ -346,10 +372,10 @@ export default function GestaoPedidosBox() {
         <button
           type="button"
           onClick={() => setActiveTab("gestor")}
-          className={`rounded-lg px-4 py-2 text-sm font-medium ${
+          className={`rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold transition ${
             activeTab === "gestor"
-              ? "bg-slate-900 text-white"
-              : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+              ? "bg-amber-500 text-slate-950 shadow"
+              : "border border-slate-800 bg-[#11192d] text-slate-300 hover:border-amber-400/40 hover:text-white"
           }`}
         >
           Painel do Gestor
@@ -357,20 +383,31 @@ export default function GestaoPedidosBox() {
       </div>
 
       {statusMessage && (
-        <div className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+        <div className="mt-4 rounded-xl border border-emerald-500/40 bg-emerald-950/50 px-4 py-3 text-xs sm:text-sm font-medium text-emerald-200">
           {statusMessage}
         </div>
       )}
       {errorMessage && (
-        <div className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+        <div className="mt-4 rounded-xl border border-rose-500/40 bg-rose-950/50 px-4 py-3 text-xs sm:text-sm font-medium text-rose-200">
           {errorMessage}
         </div>
       )}
 
       {activeTab === "cliente" && (
-        <div className="space-y-6">
-          <form onSubmit={handleCreateOrder} className="space-y-4 rounded-xl border border-slate-200 bg-slate-50 p-4">
-            <h3 className="text-base font-semibold text-slate-900">1. Enviar pedido de serviço e valor proposto</h3>
+        <div className="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-12">
+          <form
+            onSubmit={handleCreateOrder}
+            className="space-y-4 rounded-xl border border-slate-800 bg-[#11192d] p-4 sm:p-5 lg:col-span-7"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-base font-bold text-white">1. Enviar pedido de serviço e valor proposto</h3>
+              {lastOrderId && (
+                <span className="rounded-lg border border-amber-400/30 bg-amber-500/10 px-2.5 py-1 text-xs font-bold text-amber-300">
+                  {lastOrderId}
+                </span>
+              )}
+            </div>
+
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <input
                 type="text"
@@ -378,21 +415,21 @@ export default function GestaoPedidosBox() {
                 placeholder="UF (ex: MG)"
                 value={uf}
                 onChange={(e) => setUf(e.target.value.toUpperCase())}
-                className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+                className="rounded-lg border border-slate-700 bg-[#0b111e] px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-amber-400 focus:outline-none"
               />
               <input
                 type="text"
                 placeholder="Cidade"
                 value={city}
                 onChange={(e) => setCity(e.target.value)}
-                className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+                className="rounded-lg border border-slate-700 bg-[#0b111e] px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-amber-400 focus:outline-none"
               />
               <input
                 type="text"
                 placeholder="Bairro (visível ao prestador)"
                 value={neighborhood}
                 onChange={(e) => setNeighborhood(e.target.value)}
-                className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+                className="rounded-lg border border-slate-700 bg-[#0b111e] px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-amber-400 focus:outline-none"
               />
             </div>
 
@@ -402,7 +439,7 @@ export default function GestaoPedidosBox() {
               placeholder="O que precisa ser feito?"
               value={serviceSummary}
               onChange={(e) => setServiceSummary(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+              className="w-full rounded-lg border border-slate-700 bg-[#0b111e] px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-amber-400 focus:outline-none"
             />
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -411,14 +448,14 @@ export default function GestaoPedidosBox() {
                 placeholder="Seu nome (privado: só o gestor vê)"
                 value={clientName}
                 onChange={(e) => setClientName(e.target.value)}
-                className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+                className="rounded-lg border border-slate-700 bg-[#0b111e] px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-amber-400 focus:outline-none"
               />
               <input
                 type="text"
                 placeholder="Seu WhatsApp/telefone (privado)"
                 value={clientContact}
                 onChange={(e) => setClientContact(e.target.value)}
-                className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+                className="rounded-lg border border-slate-700 bg-[#0b111e] px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-amber-400 focus:outline-none"
               />
             </div>
 
@@ -428,7 +465,7 @@ export default function GestaoPedidosBox() {
                 placeholder="Endereço exato com número (privado)"
                 value={exactAddress}
                 onChange={(e) => setExactAddress(e.target.value)}
-                className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+                className="rounded-lg border border-slate-700 bg-[#0b111e] px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-amber-400 focus:outline-none"
               />
               <input
                 type="number"
@@ -437,34 +474,49 @@ export default function GestaoPedidosBox() {
                 placeholder="Valor proposto do serviço (R$)"
                 value={clientAmount}
                 onChange={(e) => setClientAmount(e.target.value)}
-                className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+                className="rounded-lg border border-slate-700 bg-[#0b111e] px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-amber-400 focus:outline-none"
               />
             </div>
 
             <button
               type="submit"
               disabled={loading}
-              className="rounded-lg bg-slate-900 px-5 py-2.5 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+              className="w-full rounded-xl bg-amber-500 px-5 py-2.5 text-sm font-bold text-slate-950 hover:bg-amber-400 disabled:opacity-50"
             >
               {loading ? "Enviando..." : "Enviar pedido e aguardar pagamento"}
             </button>
-
-            {lastOrderId && (
-              <p className="text-xs font-medium text-slate-700">
-                Código do seu pedido: <span className="font-bold text-slate-900">{lastOrderId}</span>
-              </p>
-            )}
           </form>
 
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <form onSubmit={handleClientConfirmValue} className="space-y-3 rounded-xl border border-slate-200 p-4">
-              <h3 className="text-sm font-semibold text-slate-900">2. Confirmar valor final após conclusão</h3>
+          <div className="space-y-4 lg:col-span-5">
+            <div className="rounded-xl border border-slate-800 bg-[#11192d] p-4">
+              <div className="flex items-center justify-between text-xs font-semibold text-slate-400">
+                <span>Fluxo de Custódia e Repasse</span>
+                <span className="text-amber-400">Simulação -10%</span>
+              </div>
+              <div className="mt-3 grid grid-cols-3 gap-2">
+                <div className="rounded-lg border border-slate-800 bg-[#0b111e] p-2.5">
+                  <p className="text-[11px] text-slate-400">Valor Base</p>
+                  <p className="mt-0.5 text-sm font-bold text-white">{formatBRL(grossPreview)}</p>
+                </div>
+                <div className="rounded-lg border border-slate-800 bg-[#0b111e] p-2.5">
+                  <p className="text-[11px] text-amber-300/80">Taxa (10%)</p>
+                  <p className="mt-0.5 text-sm font-bold text-amber-300">{formatBRL(feePreview)}</p>
+                </div>
+                <div className="rounded-lg border border-emerald-500/30 bg-emerald-950/30 p-2.5">
+                  <p className="text-[11px] text-emerald-300">Repasse (90%)</p>
+                  <p className="mt-0.5 text-sm font-bold text-emerald-300">{formatBRL(netPreview)}</p>
+                </div>
+              </div>
+            </div>
+
+            <form onSubmit={handleClientConfirmValue} className="space-y-3 rounded-xl border border-slate-800 bg-[#11192d] p-4">
+              <h3 className="text-sm font-bold text-white">2. Confirmar valor final após conclusão</h3>
               <input
                 type="text"
                 placeholder="Código do pedido (ex: PED-...)"
                 value={closeOrderId}
                 onChange={(e) => setCloseOrderId(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+                className="w-full rounded-lg border border-slate-700 bg-[#0b111e] px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-amber-400 focus:outline-none"
               />
               <input
                 type="number"
@@ -473,30 +525,30 @@ export default function GestaoPedidosBox() {
                 placeholder="Valor final pago (R$)"
                 value={finalAmount}
                 onChange={(e) => setFinalAmount(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+                className="w-full rounded-lg border border-slate-700 bg-[#0b111e] px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-amber-400 focus:outline-none"
               />
               <button
                 type="submit"
                 disabled={loading}
-                className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700"
+                className="w-full rounded-lg bg-emerald-500 px-4 py-2 text-sm font-bold text-slate-950 hover:bg-emerald-400"
               >
                 Informar valor final
               </button>
             </form>
 
-            <form onSubmit={handleClientFeedback} className="space-y-3 rounded-xl border border-slate-200 p-4">
-              <h3 className="text-sm font-semibold text-slate-900">3. Avaliar o prestador</h3>
+            <form onSubmit={handleClientFeedback} className="space-y-3 rounded-xl border border-slate-800 bg-[#11192d] p-4">
+              <h3 className="text-sm font-bold text-white">3. Avaliar o prestador</h3>
               <input
                 type="text"
                 placeholder="Código do pedido (ex: PED-...)"
                 value={closeOrderId}
                 onChange={(e) => setCloseOrderId(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+                className="w-full rounded-lg border border-slate-700 bg-[#0b111e] px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-amber-400 focus:outline-none"
               />
               <select
                 value={clientRating}
                 onChange={(e) => setClientRating(Number(e.target.value))}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+                className="w-full rounded-lg border border-slate-700 bg-[#0b111e] px-3 py-2 text-sm text-white focus:border-amber-400 focus:outline-none"
               >
                 <option value={5}>5 estrelas - Excelente</option>
                 <option value={4}>4 estrelas - Muito bom</option>
@@ -509,12 +561,12 @@ export default function GestaoPedidosBox() {
                 placeholder="Comentário sobre o serviço"
                 value={clientComment}
                 onChange={(e) => setClientComment(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+                className="w-full rounded-lg border border-slate-700 bg-[#0b111e] px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-amber-400 focus:outline-none"
               />
               <button
                 type="submit"
                 disabled={loading}
-                className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+                className="w-full rounded-lg bg-amber-500 px-4 py-2 text-sm font-bold text-slate-950 hover:bg-amber-400"
               >
                 Enviar avaliação ao prestador
               </button>
@@ -524,30 +576,30 @@ export default function GestaoPedidosBox() {
       )}
 
       {activeTab === "prestador" && (
-        <div className="space-y-4">
-          <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:flex-row sm:items-center">
+        <div className="mt-5 space-y-4">
+          <div className="flex flex-col gap-3 rounded-xl border border-slate-800 bg-[#11192d] p-4 sm:flex-row sm:items-center">
             <input
               type="text"
               placeholder="Seu nome ou apelido profissional"
               value={providerNameInput}
               onChange={(e) => setProviderNameInput(e.target.value)}
-              className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+              className="flex-1 rounded-lg border border-slate-700 bg-[#0b111e] px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-amber-400 focus:outline-none"
             />
             <button
               type="button"
               onClick={loadProviderOrders}
-              className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+              className="rounded-lg bg-amber-500 px-4 py-2 text-sm font-bold text-slate-950 hover:bg-amber-400"
             >
               Atualizar vagas
             </button>
           </div>
 
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-slate-400">
             Sigilo ativo: telefone e endereço exato do cliente ficam protegidos com o gestor até a liberação.
           </p>
 
           {providerOrders.length === 0 ? (
-            <p className="rounded-xl border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500">
+            <p className="rounded-xl border border-dashed border-slate-800 bg-[#11192d]/60 p-6 text-center text-sm text-slate-400">
               Nenhuma vaga liberada no momento.
             </p>
           ) : (
@@ -556,24 +608,36 @@ export default function GestaoPedidosBox() {
                 const rep = order.providerName
                   ? providerReputation[order.providerName.trim().toLowerCase()]
                   : null;
+                const stepIdx = getStepIndex(order);
                 return (
-                  <div key={order.id} className="rounded-xl border border-slate-200 p-4">
+                  <div key={order.id} className="rounded-xl border border-slate-800 bg-[#11192d] p-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-sm font-bold text-slate-900">
+                      <span className="text-sm font-bold text-white">
                         {order.id} • {order.city} - {order.uf} ({order.neighborhood})
                       </span>
-                      <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-medium text-amber-900">
+                      <span className="rounded-full border border-amber-400/30 bg-amber-500/10 px-3 py-1 text-xs font-semibold text-amber-300">
                         {STATUS_LABELS[order.status] || order.status}
                       </span>
                     </div>
 
-                    <p className="mt-2 text-sm text-slate-800">{order.serviceSummary}</p>
-                    <p className="mt-2 text-sm font-semibold text-emerald-700">
+                    <div className="mt-3 grid grid-cols-5 gap-1.5">
+                      {ORDER_STEPS.map((st, idx) => (
+                        <div key={st.key} className="space-y-1">
+                          <div className={`h-1.5 rounded-full ${idx <= stepIdx ? "bg-amber-400" : "bg-slate-800"}`} />
+                          <span className={`block text-[10px] font-medium ${idx <= stepIdx ? "text-amber-300" : "text-slate-500"}`}>
+                            {st.label}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+
+                    <p className="mt-3 text-sm text-slate-200">{order.serviceSummary}</p>
+                    <p className="mt-2 text-sm font-semibold text-emerald-400">
                       Repasse líquido garantido (-10% já descontado): {formatBRL(order.providerPayoutAmount)}
                     </p>
                     {order.providerName && (
-                      <p className="mt-1 text-xs text-slate-600">
-                        Prestador atribuído: <strong>{order.providerName}</strong>
+                      <p className="mt-1 text-xs text-slate-400">
+                        Prestador atribuído: <strong className="text-slate-200">{order.providerName}</strong>
                         {rep ? ` • Reputação: ★ ${rep.avg} (${rep.count})` : ""}
                       </p>
                     )}
@@ -581,14 +645,14 @@ export default function GestaoPedidosBox() {
                     {(order.clientFeedback || order.providerFeedback) && (
                       <div className="mt-3 space-y-1.5 text-xs">
                         {order.clientFeedback && (
-                          <div className="rounded-lg border border-slate-200 bg-slate-50 p-2">
-                            <strong>Avaliação do cliente:</strong> {"★".repeat(order.clientFeedback.rating)} —{" "}
+                          <div className="rounded-lg border border-slate-800 bg-[#0b111e] p-2.5 text-slate-200">
+                            <strong className="text-amber-300">Avaliação do cliente:</strong> {"★".repeat(order.clientFeedback.rating)} —{" "}
                             {order.clientFeedback.comment}
                           </div>
                         )}
                         {order.providerFeedback && (
-                          <div className="rounded-lg border border-slate-200 bg-slate-50 p-2">
-                            <strong>Sua avaliação ao cliente:</strong> {"★".repeat(order.providerFeedback.rating)} —{" "}
+                          <div className="rounded-lg border border-slate-800 bg-[#0b111e] p-2.5 text-slate-200">
+                            <strong className="text-amber-300">Sua avaliação ao cliente:</strong> {"★".repeat(order.providerFeedback.rating)} —{" "}
                             {order.providerFeedback.comment}
                           </div>
                         )}
@@ -600,7 +664,7 @@ export default function GestaoPedidosBox() {
                         <button
                           type="button"
                           onClick={() => handleProviderAction(order.id, "provider_accept")}
-                          className="rounded-lg bg-emerald-600 px-4 py-2 text-xs font-medium text-white hover:bg-emerald-700"
+                          className="rounded-lg bg-emerald-500 px-4 py-2 text-xs font-bold text-slate-950 hover:bg-emerald-400"
                         >
                           Aceitar serviço
                         </button>
@@ -609,7 +673,7 @@ export default function GestaoPedidosBox() {
                         <button
                           type="button"
                           onClick={() => handleProviderAction(order.id, "provider_finish_service")}
-                          className="rounded-lg bg-blue-600 px-4 py-2 text-xs font-medium text-white hover:bg-blue-700"
+                          className="rounded-lg bg-amber-500 px-4 py-2 text-xs font-bold text-slate-950 hover:bg-amber-400"
                         >
                           Marcar serviço finalizado
                         </button>
@@ -617,13 +681,13 @@ export default function GestaoPedidosBox() {
                     </div>
 
                     {order.serviceCompleted && !order.providerFeedback && (
-                      <div className="mt-4 grid grid-cols-1 gap-2 border-t border-slate-100 pt-3 sm:grid-cols-3">
+                      <div className="mt-4 grid grid-cols-1 gap-2 border-t border-slate-800 pt-3 sm:grid-cols-3">
                         <select
                           value={providerRatingMap[order.id] || 5}
                           onChange={(e) =>
                             setProviderRatingMap((prev) => ({ ...prev, [order.id]: Number(e.target.value) }))
                           }
-                          className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs text-slate-900"
+                          className="rounded-lg border border-slate-700 bg-[#0b111e] px-2.5 py-1.5 text-xs text-white"
                         >
                           <option value={5}>5 ★ Cliente excelente</option>
                           <option value={4}>4 ★ Bom cliente</option>
@@ -638,12 +702,12 @@ export default function GestaoPedidosBox() {
                           onChange={(e) =>
                             setProviderCommentMap((prev) => ({ ...prev, [order.id]: e.target.value }))
                           }
-                          className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs text-slate-900"
+                          className="rounded-lg border border-slate-700 bg-[#0b111e] px-2.5 py-1.5 text-xs text-white placeholder-slate-500"
                         />
                         <button
                           type="button"
                           onClick={() => handleProviderAction(order.id, "submit_feedback")}
-                          className="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800"
+                          className="rounded-lg bg-amber-500 px-3 py-1.5 text-xs font-bold text-slate-950 hover:bg-amber-400"
                         >
                           Avaliar cliente
                         </button>
@@ -658,21 +722,21 @@ export default function GestaoPedidosBox() {
       )}
 
       {activeTab === "gestor" && (
-        <div className="space-y-5">
-          <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
-            <label className="block text-xs font-medium text-slate-600">Chave de acesso do gestor</label>
+        <div className="mt-5 space-y-5">
+          <div className="rounded-xl border border-slate-800 bg-[#11192d] p-4">
+            <label className="block text-xs font-semibold text-slate-400">Chave de acesso do gestor</label>
             <div className="mt-2 flex flex-wrap gap-2">
               <input
                 type="password"
                 placeholder="Digite sua chave de gestor"
                 value={adminPass}
                 onChange={(e) => setAdminPass(e.target.value)}
-                className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+                className="flex-1 rounded-lg border border-slate-700 bg-[#0b111e] px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-amber-400 focus:outline-none"
               />
               <button
                 type="button"
                 onClick={() => loadAdminOrders(adminPass)}
-                className="rounded-lg bg-slate-900 px-5 py-2 text-sm font-medium text-white hover:bg-slate-800"
+                className="rounded-lg bg-amber-500 px-5 py-2 text-sm font-bold text-slate-950 hover:bg-amber-400"
               >
                 Entrar no painel
               </button>
@@ -681,10 +745,10 @@ export default function GestaoPedidosBox() {
 
           {adminUnlocked && adminSummary && (
             <>
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs text-slate-700">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-800 bg-[#11192d] px-4 py-2.5 text-xs text-slate-300">
                 <span>
                   Persistência ativa:{" "}
-                  <strong>
+                  <strong className="text-amber-300">
                     {adminSummary.storageMode === "supabase"
                       ? "Supabase (banco em nuvem)"
                       : "Fallback local (/tmp)"}
@@ -694,27 +758,27 @@ export default function GestaoPedidosBox() {
               </div>
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
-                  <p className="text-xs font-medium text-slate-500">Recebido dos clientes</p>
-                  <p className="mt-1 text-lg font-bold text-slate-900">
+                <div className="rounded-xl border border-slate-800 bg-[#11192d] p-4">
+                  <p className="text-xs font-medium text-slate-400">Recebido dos clientes</p>
+                  <p className="mt-1 text-lg font-bold text-white">
                     {formatBRL(adminSummary.totalGrossPaid)}
                   </p>
                 </div>
-                <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4">
-                  <p className="text-xs font-medium text-emerald-700">Seu lucro líquido (10%)</p>
-                  <p className="mt-1 text-lg font-bold text-emerald-900">
+                <div className="rounded-xl border border-emerald-500/30 bg-emerald-950/30 p-4">
+                  <p className="text-xs font-medium text-emerald-300">Seu lucro líquido (10%)</p>
+                  <p className="mt-1 text-lg font-bold text-emerald-300">
                     {formatBRL(adminSummary.totalPlatformProfit)}
                   </p>
                 </div>
-                <div className="rounded-xl border border-amber-200 bg-amber-50 p-4">
-                  <p className="text-xs font-medium text-amber-700">A repassar aos prestadores</p>
-                  <p className="mt-1 text-lg font-bold text-amber-900">
+                <div className="rounded-xl border border-amber-500/30 bg-amber-950/30 p-4">
+                  <p className="text-xs font-medium text-amber-300">A repassar aos prestadores</p>
+                  <p className="mt-1 text-lg font-bold text-amber-300">
                     {formatBRL(adminSummary.pendingProviderPayout)}
                   </p>
                 </div>
-                <div className="rounded-xl border border-blue-200 bg-blue-50 p-4">
-                  <p className="text-xs font-medium text-blue-700">Já repassado (90%)</p>
-                  <p className="mt-1 text-lg font-bold text-blue-900">
+                <div className="rounded-xl border border-sky-500/30 bg-sky-950/30 p-4">
+                  <p className="text-xs font-medium text-sky-300">Já repassado (90%)</p>
+                  <p className="mt-1 text-lg font-bold text-sky-300">
                     {formatBRL(adminSummary.totalPaidToProviders)}
                   </p>
                 </div>
@@ -722,8 +786,8 @@ export default function GestaoPedidosBox() {
 
               {Array.isArray(adminSummary.providerBreakdown) &&
                 adminSummary.providerBreakdown.length > 0 && (
-                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
-                    <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+                  <div className="rounded-xl border border-slate-800 bg-[#11192d] p-4">
+                    <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-400">
                       Resumo por prestador
                     </h3>
                     <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
@@ -732,15 +796,15 @@ export default function GestaoPedidosBox() {
                         return (
                           <div
                             key={prov.name}
-                            className="rounded-lg border border-slate-200 bg-white p-3 text-xs text-slate-700"
+                            className="rounded-lg border border-slate-800 bg-[#0b111e] p-3 text-xs text-slate-300"
                           >
-                            <div className="font-bold text-slate-900">
-                              {prov.name} {rep ? <span className="text-amber-700">• ★ {rep.avg}</span> : null}
+                            <div className="font-bold text-white">
+                              {prov.name} {rep ? <span className="text-amber-400">• ★ {rep.avg}</span> : null}
                             </div>
                             <div className="mt-1">
-                              Serviços: <strong>{prov.ordersCount}</strong> ({prov.completedCount} concluídos)
+                              Serviços: <strong className="text-white">{prov.ordersCount}</strong> ({prov.completedCount} concluídos)
                             </div>
-                            <div className="mt-0.5 text-emerald-700">
+                            <div className="mt-0.5 text-emerald-400">
                               Recebido líquido: <strong>{formatBRL(prov.paidNetTotal)}</strong>
                             </div>
                           </div>
@@ -763,10 +827,10 @@ export default function GestaoPedidosBox() {
                       key={f.id}
                       type="button"
                       onClick={() => setAdminFilter(f.id)}
-                      className={`rounded-lg px-3 py-1.5 text-xs font-medium ${
+                      className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
                         adminFilter === f.id
-                          ? "bg-slate-900 text-white"
-                          : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                          ? "bg-amber-500 text-slate-950"
+                          : "border border-slate-800 bg-[#11192d] text-slate-300 hover:text-white"
                       }`}
                     >
                       {f.label}
@@ -779,12 +843,12 @@ export default function GestaoPedidosBox() {
                   placeholder="Buscar por pedido, cidade, cliente ou prestador..."
                   value={adminSearch}
                   onChange={(e) => setAdminSearch(e.target.value)}
-                  className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs text-slate-900 sm:w-72"
+                  className="rounded-lg border border-slate-700 bg-[#0b111e] px-3 py-1.5 text-xs text-white placeholder-slate-500 sm:w-72"
                 />
               </div>
 
               {filteredAdminOrders.length === 0 ? (
-                <p className="rounded-xl border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500">
+                <p className="rounded-xl border border-dashed border-slate-800 bg-[#11192d]/60 p-6 text-center text-sm text-slate-400">
                   Nenhum pedido encontrado neste filtro.
                 </p>
               ) : (
@@ -800,44 +864,44 @@ export default function GestaoPedidosBox() {
                       : null;
 
                     return (
-                      <div key={order.id} className="rounded-xl border border-slate-200 p-4">
+                      <div key={order.id} className="rounded-xl border border-slate-800 bg-[#11192d] p-4">
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="text-sm font-bold text-slate-900">
+                          <span className="text-sm font-bold text-white">
                             {order.id} • {order.city} - {order.uf}
                           </span>
-                          <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-medium text-amber-900">
+                          <span className="rounded-full border border-amber-400/30 bg-amber-500/10 px-3 py-1 text-xs font-semibold text-amber-300">
                             {STATUS_LABELS[order.status] || order.status}
                           </span>
                         </div>
 
-                        <p className="mt-2 text-sm text-slate-800">{order.serviceSummary}</p>
+                        <p className="mt-2 text-sm text-slate-200">{order.serviceSummary}</p>
 
-                        <div className="mt-3 grid grid-cols-1 gap-2 rounded-lg bg-slate-50 p-3 text-xs text-slate-700 sm:grid-cols-2">
+                        <div className="mt-3 grid grid-cols-1 gap-2 rounded-lg border border-slate-800 bg-[#0b111e] p-3 text-xs text-slate-300 sm:grid-cols-2">
                           <div>
-                            <strong>Cliente (privado):</strong> {order.clientName || "-"}{" "}
-                            {cRep ? <span className="text-amber-700">(★ {cRep.avg})</span> : null}
+                            <strong className="text-slate-100">Cliente (privado):</strong> {order.clientName || "-"}{" "}
+                            {cRep ? <span className="text-amber-400">(★ {cRep.avg})</span> : null}
                           </div>
                           <div>
-                            <strong>Contacto (privado):</strong> {order.clientContact || "-"}
+                            <strong className="text-slate-100">Contato (privado):</strong> {order.clientContact || "-"}
                           </div>
                           <div>
-                            <strong>Morada exata (privada):</strong> {order.exactAddress || "-"}
+                            <strong className="text-slate-100">Endereço exato (privado):</strong> {order.exactAddress || "-"}
                           </div>
                           <div>
-                            <strong>Pagamento do cliente:</strong>{" "}
+                            <strong className="text-slate-100">Pagamento do cliente:</strong>{" "}
                             {order.clientPaid ? "Confirmado (recebido)" : "Pendente"}
                           </div>
                           <div>
-                            <strong>Valor base do cliente:</strong> {formatBRL(grossBase)}
+                            <strong className="text-slate-100">Valor base do cliente:</strong> {formatBRL(grossBase)}
                           </div>
                           <div>
-                            <strong>Teu desconto (10%):</strong> {formatBRL(order.feeAmount)}
+                            <strong className="text-slate-100">Seu desconto (10%):</strong> {formatBRL(order.feeAmount)}
                           </div>
                           <div>
-                            <strong>Repasse ao prestador (90%):</strong> {formatBRL(order.calculatedNetPayout)}
+                            <strong className="text-slate-100">Repasse ao prestador (90%):</strong> {formatBRL(order.calculatedNetPayout)}
                           </div>
                           <div>
-                            <strong>Depósito ao prestador:</strong>{" "}
+                            <strong className="text-slate-100">Depósito ao prestador:</strong>{" "}
                             {order.payoutCompleted ? "Depositado" : "Pendente"}
                           </div>
                         </div>
@@ -845,14 +909,14 @@ export default function GestaoPedidosBox() {
                         {(order.clientFeedback || order.providerFeedback) && (
                           <div className="mt-3 grid grid-cols-1 gap-2 text-xs sm:grid-cols-2">
                             {order.clientFeedback && (
-                              <div className="rounded-lg border border-slate-200 bg-white p-2.5">
-                                <strong>Avaliação do cliente ao prestador:</strong>{" "}
+                              <div className="rounded-lg border border-slate-800 bg-[#0b111e] p-2.5 text-slate-200">
+                                <strong className="text-amber-300">Avaliação do cliente ao prestador:</strong>{" "}
                                 {"★".repeat(order.clientFeedback.rating)} — {order.clientFeedback.comment}
                               </div>
                             )}
                             {order.providerFeedback && (
-                              <div className="rounded-lg border border-slate-200 bg-white p-2.5">
-                                <strong>Avaliação do prestador ao cliente:</strong>{" "}
+                              <div className="rounded-lg border border-slate-800 bg-[#0b111e] p-2.5 text-slate-200">
+                                <strong className="text-amber-300">Avaliação do prestador ao cliente:</strong>{" "}
                                 {"★".repeat(order.providerFeedback.rating)} — {order.providerFeedback.comment}
                               </div>
                             )}
@@ -861,9 +925,9 @@ export default function GestaoPedidosBox() {
 
                         <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
                           <div>
-                            <label className="block text-xs text-slate-600">
+                            <label className="block text-xs text-slate-400">
                               Selecionar / atribuir prestador{" "}
-                              {pRep ? <span className="text-amber-700">(Reputação ★ {pRep.avg})</span> : null}
+                              {pRep ? <span className="text-amber-400">(Reputação ★ {pRep.avg})</span> : null}
                             </label>
                             <input
                               type="text"
@@ -872,12 +936,12 @@ export default function GestaoPedidosBox() {
                               onChange={(e) =>
                                 setAdminProviderMap((prev) => ({ ...prev, [order.id]: e.target.value }))
                               }
-                              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+                              className="mt-1 w-full rounded-lg border border-slate-700 bg-[#0b111e] px-3 py-2 text-sm text-white placeholder-slate-500"
                             />
                           </div>
 
                           <div>
-                            <label className="block text-xs text-slate-600">Valor de repasse (-10%)</label>
+                            <label className="block text-xs text-slate-400">Valor de repasse (-10%)</label>
                             <div className="mt-1 flex gap-2">
                               <input
                                 type="number"
@@ -886,14 +950,14 @@ export default function GestaoPedidosBox() {
                                 onChange={(e) =>
                                   setAdminPayoutMap((prev) => ({ ...prev, [order.id]: e.target.value }))
                                 }
-                                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+                                className="w-full rounded-lg border border-slate-700 bg-[#0b111e] px-3 py-2 text-sm text-white"
                               />
                               <button
                                 type="button"
                                 onClick={() =>
                                   setAdminPayoutMap((prev) => ({ ...prev, [order.id]: String(autoNet90) }))
                                 }
-                                className="whitespace-nowrap rounded-lg border border-slate-300 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100"
+                                className="whitespace-nowrap rounded-lg border border-amber-400/40 bg-amber-500/10 px-3 py-2 text-xs font-semibold text-amber-300 hover:bg-amber-500/20"
                               >
                                 Aplicar -10% ({formatBRL(autoNet90)})
                               </button>
@@ -910,7 +974,7 @@ export default function GestaoPedidosBox() {
                                 status: "aprovado_para_prestador",
                               })
                             }
-                            className="rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-medium text-white hover:bg-emerald-700"
+                            className="rounded-lg bg-emerald-500 px-3.5 py-2 text-xs font-bold text-slate-950 hover:bg-emerald-400"
                           >
                             1. Confirmar pagamento do cliente e liberar prestador
                           </button>
@@ -922,7 +986,7 @@ export default function GestaoPedidosBox() {
                                 status: "servico_finalizado",
                               })
                             }
-                            className="rounded-lg bg-blue-600 px-3.5 py-2 text-xs font-medium text-white hover:bg-blue-700"
+                            className="rounded-lg bg-amber-500 px-3.5 py-2 text-xs font-bold text-slate-950 hover:bg-amber-400"
                           >
                             2. Marcar serviço finalizado
                           </button>
@@ -936,14 +1000,14 @@ export default function GestaoPedidosBox() {
                                 status: "repasse_concluido",
                               })
                             }
-                            className="rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-medium text-white hover:bg-slate-800"
+                            className="rounded-lg border border-sky-400/40 bg-sky-500/20 px-3.5 py-2 text-xs font-bold text-sky-200 hover:bg-sky-500/30"
                           >
                             3. Depositar ao prestador (-10%)
                           </button>
                           <button
                             type="button"
                             onClick={() => handleAdminAction(order, { status: "reprovado" })}
-                            className="rounded-lg bg-rose-600 px-3.5 py-2 text-xs font-medium text-white hover:bg-rose-700"
+                            className="rounded-lg bg-rose-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-rose-500"
                           >
                             Reprovar
                           </button>
