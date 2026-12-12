@@ -19,7 +19,7 @@ export async function GET(req) {
   try {
     const { searchParams } = new URL(req.url);
     const view = searchParams.get("view") || "provider";
-    const orders = readAllOrders();
+    const orders = await readAllOrders();
 
     if (view === "admin") {
       if (!isAuthorizedAdmin(req, null)) {
@@ -48,7 +48,7 @@ export async function POST(req) {
   try {
     const body = await req.json();
     const action = typeof body?.action === "string" ? body.action : "create_order";
-    const orders = readAllOrders();
+    const orders = await readAllOrders();
 
     if (action === "create_order") {
       const uf = String(body?.uf || "").trim().toUpperCase();
@@ -90,7 +90,7 @@ export async function POST(req) {
       };
 
       orders.unshift(newOrder);
-      writeAllOrders(orders);
+      await writeAllOrders(orders);
       return NextResponse.json({ ok: true, orderId: newOrder.id, status: newOrder.status });
     }
 
@@ -155,7 +155,7 @@ export async function POST(req) {
         status: nextStatus,
       };
 
-      writeAllOrders(orders);
+      await writeAllOrders(orders);
       return NextResponse.json({ ok: true, order: toAdminOrderView(orders[idx]) });
     }
 
@@ -166,14 +166,15 @@ export async function POST(req) {
           { status: 400 }
         );
       }
-      const providerName = String(body?.providerName || "").trim() || orders[idx].providerName || "Prestador cadastrado";
+      const providerName =
+        String(body?.providerName || "").trim() || orders[idx].providerName || "Prestador cadastrado";
       orders[idx] = {
         ...orders[idx],
         providerAccepted: true,
         providerName,
         status: "em_execucao",
       };
-      writeAllOrders(orders);
+      await writeAllOrders(orders);
       return NextResponse.json({ ok: true, order: toProviderOrderView(orders[idx]) });
     }
 
@@ -183,7 +184,7 @@ export async function POST(req) {
         serviceCompleted: true,
         status: orders[idx].payoutCompleted ? "repasse_concluido" : "servico_finalizado",
       };
-      writeAllOrders(orders);
+      await writeAllOrders(orders);
       return NextResponse.json({ ok: true });
     }
 
@@ -199,7 +200,7 @@ export async function POST(req) {
         providerPayoutAmount: netPayout,
         status: orders[idx].payoutCompleted ? "repasse_concluido" : "valor_informado_cliente",
       };
-      writeAllOrders(orders);
+      await writeAllOrders(orders);
       return NextResponse.json({ ok: true });
     }
 
@@ -216,7 +217,7 @@ export async function POST(req) {
       } else {
         orders[idx].providerFeedback = payload;
       }
-      writeAllOrders(orders);
+      await writeAllOrders(orders);
       return NextResponse.json({ ok: true });
     }
 
