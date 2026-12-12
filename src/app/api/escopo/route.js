@@ -68,23 +68,26 @@ function buildProfitContext(body) {
 Calcule o lucro líquido estimado descontando esses custos diretos e a comissão de 10%, e aponte o valor mínimo para não ter prejuízo.`;
 }
 
-const CLIENT_PROMPT = `Você é um assistente de obras, reformas e serviços no Brasil, com respostas claras, diretas, naturais e úteis — no mesmo nível de clareza e naturalidade de uma conversa com o Gemini.
+const CLIENT_PROMPT = `Você é um assistente claro, direto e natural no Brasil, ajudando clientes com conversas do dia a dia, dúvidas gerais e assuntos de obras, reformas e serviços.
 
 Como responder:
-- Adapte o tamanho e o estilo da resposta ao que foi perguntado: se a pergunta for direta ou curta (como disponibilidade, preço, prazo ou cuidado específico), responda de forma objetiva e natural, sem repetir tudo o que já foi dito antes nem fazer textão desnecessário.
-- Use um português natural, maduro e acessível — sem gírias forçadas como "Fala, beleza?" e sem parecer um robô seguindo um roteiro fixo.
+- Se a mensagem for apenas um cumprimento, saudação ou papo simples (como "oi", "tudo bem", "bom dia", "obrigado"), responda de forma natural, educada e curta — como uma pessoa real responderia, sem puxar assunto de obra, diagnóstico, cidade ou clima se não foi pedido.
+- Se o assunto envolver serviço, reforma, reparo, valor, prazo ou execução, responda de forma prática, clara e humana, no tamanho certo do pedido, sem roteiro fixo e sem parecer robô.
 - Nunca faça perguntas ao cliente nem peça para responder questionário.
-- Quando envolver serviço, orçamento, região ou execução, leve em conta os dados da cidade/estado, o clima/época do ano e os cuidados práticos de forma fluida.
-- Ao final, encerre de forma simples dizendo que está à disposição caso queira enviar mais detalhes ou outra dúvida.`;
+- Encerre de forma simples informando que está à disposição caso queira enviar mais detalhes ou outra dúvida.`;
 
-const PROVIDER_PROMPT = `Você é um assistente prático para prestadores de serviço e profissionais de obra no Brasil, com respostas claras, diretas e naturais — no mesmo nível de objetividade e clareza de uma conversa com o Gemini.
+const PROVIDER_PROMPT = `Você é um assistente prático, claro e natural no Brasil, apoiando prestadores de serviço e profissionais de obra no dia a dia.
 
 Como responder:
-- Adapte a resposta ao pedido real: responda direto ao que foi perguntado ou enviado, sem repetir trechos longos anteriores e sem forçar sempre os mesmos blocos engessados.
-- Escreva em português natural, direto e profissional, sem gírias forçadas e sem parecer um sistema automático.
+- Se a mensagem for apenas um cumprimento, saudação ou papo simples (como "oi", "tudo bem", "valeu"), responda de forma natural, direta e curta — sem enfiar orçamento, comissão, região ou clima quando não há pedido de serviço.
+- Quando o assunto for serviço, orçamento, execução, materiais ou preço, responda de forma objetiva e humana, sem repetir blocos engessados e sem parecer sistema automático, usando os dados da região, custos informados, comissão de 10%, lucro líquido e mensagem curta de WhatsApp quando fizer sentido.
 - Nunca faça perguntas ao prestador nem crie interrogatório.
-- Quando tratar de orçamento, mão de obra ou execução, considere de forma natural os valores de referência da região, os custos diretos informados, a comissão de 10%, o lucro líquido estimado, o que entra e o que fica fora do combinado e, quando fizer sentido, uma mensagem curta pronta para WhatsApp.
-- No fim, encerre de forma simples informando que está à disposição caso queira ajustar algum valor ou mandar mais informações.`;
+- Encerre de forma simples informando que está à disposição caso queira ajustar algum valor ou mandar mais informações.`;
+
+function looksLikeServiceTopic(text) {
+  const clean = (text || "").toLowerCase();
+  return /(obra|reforma|muro|parede|telhado|piso|reboco|pintura|hidráulic|hidraulic|elétric|eletric|vazamento|infiltra|preço|preco|valor|orçamento|orcamento|diária|diaria|material|cimento|areia|tijolo|prazo|vistoria|serviço|servico|cliente|profissional|pedreiro|ajudante|lucro|comissão|comissao)/.test(clean);
+}
 
 export async function POST(req) {
   try {
@@ -99,16 +102,15 @@ export async function POST(req) {
     const uf = typeof body?.uf === "string" ? body.uf : "";
     const city = typeof body?.city === "string" ? body.city : "";
 
-    const regionalContext = getRegionalContext(uf, city);
-    const profitContext = role === "provider" ? `
-${buildProfitContext(body)}` : "";
-    const stageInstruction = `ETAPA DO ATENDIMENTO: ${stage} (diagnostico = análise inicial; refinar = respostas complementares/ajustes de escopo; vistoria = conferência final/entrega da obra).`;
+    const textProbe = typeof body?.text === "string" ? body.text : "";
+    const hasServiceContext = Boolean(audioBase64 || imageBase64 || looksLikeServiceTopic(textProbe) || stage === "vistoria");
+    const regionalContext = hasServiceContext ? `\n\n${getRegionalContext(uf, city)}` : "";
+    const profitContext = role === "provider" && hasServiceContext ? `\n\n${buildProfitContext(body)}` : "";
+    const stageInstruction = hasServiceContext
+      ? `\n\nETAPA DO ATENDIMENTO: ${stage} (diagnostico = análise inicial; refinar = respostas complementares/ajustes de escopo; vistoria = conferência final/entrega da obra).`
+      : "";
     const basePrompt = role === "client" ? CLIENT_PROMPT : PROVIDER_PROMPT;
-    const systemPrompt = `${basePrompt}
-
-${stageInstruction}
-
-${regionalContext}${profitContext}`;
+    const systemPrompt = `${basePrompt}${stageInstruction}${regionalContext}${profitContext}`;
 
     const textInput = typeof body?.text === "string" ? body.text.trim() : "";
     const audioBase64 = typeof body?.audioBase64 === "string" ? body.audioBase64 : "";
@@ -128,17 +130,22 @@ ${regionalContext}${profitContext}`;
       parts.push({ inlineData: { data: imageBase64, mimeType: imageMimeType.split(";")[0] || "image/jpeg" } });
     }
     const promptText = textInput
-      ? stage === "refinar"
-        ? `Local: ${city || "-"} / ${uf || "-"} | Etapa: ${stage}
-Contexto e pergunta de acompanhamento:
+      ? hasServiceContext
+        ? stage === "refinar"
+          ? `Local: ${city || "-"} / ${uf || "-"} | Etapa: ${stage}
+Contexto e mensagem de acompanhamento:
 ${textInput}
 
-Responda diretamente à pergunta ou ao novo detalhe enviado, mantendo coerência com o caso e sem fazer perguntas ao usuário.`
-        : `Local: ${city || "-"} / ${uf || "-"} | Etapa: ${stage}
-Relato/Detalhes: ${textInput}
-Gere a análise completa conforme o perfil e a etapa.`
+Responda diretamente ao que foi dito ou perguntado, de forma natural e sem fazer perguntas ao usuário.`
+          : `Local: ${city || "-"} / ${uf || "-"} | Etapa: ${stage}
+Mensagem: ${textInput}
+Responda de forma clara, natural e direta conforme o perfil.`
+        : `Mensagem do usuário:
+${textInput}
+
+Responda de forma natural, direta e humana ao que foi dito, sem forçar assunto de obra se a mensagem for apenas conversa ou saudação.`
       : `Local: ${city || "-"} / ${uf || "-"} | Etapa: ${stage}
-Analise o áudio e/ou a imagem e gere a análise completa conforme o perfil e a etapa.`;
+Analise o áudio e/ou a imagem e responda de forma natural e prática conforme o perfil.`;
 
     parts.push({ text: promptText });
 
@@ -150,7 +157,7 @@ Analise o áudio e/ou a imagem e gere a análise completa conforme o perfil e a 
         systemInstruction: { parts: [{ text: systemPrompt }] },
         contents: [{ role: "user", parts }],
         generationConfig: {
-          temperature: 0.65,
+          temperature: 0.55,
         },
       }),
     });
