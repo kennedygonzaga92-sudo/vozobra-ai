@@ -1,7 +1,8 @@
 import fs from "fs";
 import path from "path";
 
-const DATA_DIR = path.join(process.cwd(), ".data");
+const BASE_DIR = process.env.VERCEL ? "/tmp" : process.cwd();
+const DATA_DIR = path.join(BASE_DIR, "vozobra-data");
 const DB_FILE = path.join(DATA_DIR, "pedidos.json");
 
 function ensureStore() {

@@ -32,8 +32,9 @@ export async function GET(req) {
       .map(toProviderOrderView);
 
     return NextResponse.json({ orders: availableForProvider });
-  } catch {
-    return NextResponse.json({ error: "Erro ao carregar pedidos." }, { status: 500 });
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : "Erro ao carregar pedidos.";
+    return NextResponse.json({ error: detail }, { status: 500 });
   }
 }
 
@@ -158,7 +159,8 @@ export async function POST(req) {
     }
 
     return NextResponse.json({ error: "Ação desconhecida." }, { status: 400 });
-  } catch {
-    return NextResponse.json({ error: "Erro ao processar solicitação." }, { status: 500 });
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : "Erro ao processar solicitação.";
+    return NextResponse.json({ error: detail }, { status: 500 });
   }
 }
