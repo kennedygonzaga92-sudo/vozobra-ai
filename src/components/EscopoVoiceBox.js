@@ -19,7 +19,7 @@ function fileToBase64(file) {
   });
 }
 
-export default function EscopoVoiceBox() {
+export default function EscopoVoiceBox({ onSendToOrder }) {
   const [role, setRole] = useState("client");
   const [stage, setStage] = useState("diagnostico");
   const [uf, setUf] = useState("MG");
@@ -179,6 +179,28 @@ export default function EscopoVoiceBox() {
     navigator.clipboard.writeText(result);
     setCopied(true);
     setTimeout(() => setCopied(false), 2500);
+  }
+
+
+  function extractSuggestedAmount(rawText) {
+    if (!rawText) return "";
+    const matches = [...rawText.matchAll(/R\$\s*([0-9]+(?:[.,][0-9]{1,2})?)/gi)];
+    if (matches.length === 0) return "";
+    const last = matches[matches.length - 1][1].replace(".", "").replace(",", ".");
+    const num = Number(last);
+    return Number.isFinite(num) && num > 0 ? String(num) : "";
+  }
+
+  function handleUseInOrder() {
+    if (!onSendToOrder) return;
+    const summary = (text.trim() || result.trim()).slice(0, 600);
+    const suggested = extractSuggestedAmount(result);
+    onSendToOrder({
+      uf,
+      city: city.trim(),
+      serviceSummary: summary,
+      clientAmount: suggested,
+    });
   }
 
   const isClient = role === "client";
@@ -396,6 +418,15 @@ export default function EscopoVoiceBox() {
                 ? `Diagnóstico e Orientação (${city || "Cidade"} - ${uf})`
                 : `Orçamento e Composição de Custos (${city || "Cidade"} - ${uf})`}
             </span>
+            {(result || text.trim()) && onSendToOrder && (
+              <button
+                type="button"
+                onClick={handleUseInOrder}
+                className="rounded-lg bg-amber-500 px-3 py-1.5 text-xs font-bold text-slate-950 hover:bg-amber-400 transition"
+              >
+                Transformar em Pedido
+              </button>
+            )}
             {result && (
               <button
                 type="button"

@@ -34,7 +34,7 @@ function formatBRL(value) {
   return num.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 }
 
-export default function GestaoPedidosBox() {
+export default function GestaoPedidosBox({ incomingDraft }) {
   const [activeTab, setActiveTab] = useState("cliente");
   const [statusMessage, setStatusMessage] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
@@ -126,6 +126,17 @@ export default function GestaoPedidosBox() {
   useEffect(() => {
     loadProviderOrders();
   }, []);
+
+  useEffect(() => {
+    if (!incomingDraft) return;
+    setActiveTab("cliente");
+    if (incomingDraft.uf) setUf(incomingDraft.uf);
+    if (incomingDraft.city) setCity(incomingDraft.city);
+    if (incomingDraft.serviceSummary) setServiceSummary(incomingDraft.serviceSummary);
+    if (incomingDraft.clientAmount) setClientAmount(String(incomingDraft.clientAmount));
+    setStatusMessage("Dados da consulta carregados no pedido. Revise e envie para aguardar pagamento.");
+  }, [incomingDraft]);
+
 
   async function handleCreateOrder(e) {
     e.preventDefault();
