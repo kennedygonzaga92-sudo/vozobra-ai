@@ -47,6 +47,12 @@ export default function EscopoVoiceBox({ onSendToOrder }) {
   useEffect(() => {
     if (!result) return;
     const el = responseBoxRef.current;
+    if (el) { el.scrollIntoView({ behavior: "smooth", block: "start" }); el.scrollTop = 0; }
+  }, [result]);
+
+  useEffect(() => {
+    if (!result) return;
+    const el = responseBoxRef.current;
     if (el) {
       el.scrollIntoView({ behavior: "smooth", block: "start" });
       if (typeof el.scrollTop === "number") {
