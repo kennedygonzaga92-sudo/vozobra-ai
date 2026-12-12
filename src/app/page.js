@@ -4,6 +4,7 @@ import { useState } from "react";
 import EscopoVoiceBox from "../components/EscopoVoiceBox";
 import GestaoPedidosBox from "../components/GestaoPedidosBox";
 import PropostasMatchBox from "../components/PropostasMatchBox";
+import EstimativaEscopoBox from "../components/EstimativaEscopoBox";
 
 export default function HomePage() {
   const [draftOrder, setDraftOrder] = useState(null);
@@ -34,6 +35,11 @@ export default function HomePage() {
       </div>
 
       <EscopoVoiceBox onSendToOrder={handleSendToOrder} />
+
+      <EstimativaEscopoBox
+        pedido={matchPedido}
+        onApplyAmount={(amt) => setDraftOrder((prev) => ({ ...(prev || matchPedido), clientAmount: amt, _ts: Date.now() }))}
+      />
 
       <PropostasMatchBox
         pedido={matchPedido}
