@@ -21,9 +21,13 @@ function fileToBase64(file) {
 
 export default function EscopoVoiceBox() {
   const [role, setRole] = useState("client");
+  const [stage, setStage] = useState("diagnostico");
   const [uf, setUf] = useState("SP");
   const [city, setCity] = useState("Santos");
   const [text, setText] = useState("");
+  const [deslocamento, setDeslocamento] = useState("");
+  const [ajudanteCusto, setAjudanteCusto] = useState("");
+  const [outrosCustos, setOutrosCustos] = useState("");
   const [result, setResult] = useState("");
   const [loading, setLoading] = useState(false);
   const [recording, setRecording] = useState(false);
@@ -43,7 +47,7 @@ export default function EscopoVoiceBox() {
 
   async function sendPayload(payload) {
     if (!city.trim()) {
-      setErrorMsg("Informe a cidade do serviço para calcular o orçamento regional.");
+      setErrorMsg("Informe a cidade do serviço para calibrar o orçamento.");
       return;
     }
     setLoading(true);
@@ -56,8 +60,12 @@ export default function EscopoVoiceBox() {
         body: JSON.stringify({
           ...payload,
           role,
+          stage,
           uf,
           city: city.trim(),
+          deslocamento: Number(deslocamento || 0),
+          ajudanteCusto: Number(ajudanteCusto || 0),
+          outrosCustos: Number(outrosCustos || 0),
           imageBase64: imageData?.base64,
           imageMimeType: imageData?.mimeType,
         }),
@@ -136,9 +144,9 @@ export default function EscopoVoiceBox() {
   const isClient = role === "client";
 
   return (
-    <div style={{ maxWidth: 800, margin: "2rem auto", padding: "1.5rem", fontFamily: "system-ui, sans-serif", backgroundColor: "#fff", border: "1px solid #e2e8f0", borderRadius: 14, boxShadow: "0 4px 20px rgba(0,0,0,0.06)" }}>
+    <div style={{ maxWidth: 820, margin: "2rem auto", padding: "1.5rem", fontFamily: "system-ui, sans-serif", backgroundColor: "#fff", border: "1px solid #e2e8f0", borderRadius: 14, boxShadow: "0 4px 20px rgba(0,0,0,0.06)" }}>
       <h1 style={{ fontSize: "1.6rem", fontWeight: 800, marginBottom: 4, color: "#0f172a" }}>VozObra AI</h1>
-      <p style={{ color: "#475569", marginBottom: 16 }}>Orçamento inteligente calibrado por cidade e estado (voz, texto e foto).</p>
+      <p style={{ color: "#475569", marginBottom: 16 }}>Diagnóstico, riscos, custos locais e proposta inteligente por voz, texto e foto.</p>
 
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 14 }}>
         <button type="button" onClick={() => { setRole("client"); setResult(""); }} disabled={loading || recording} style={{ padding: "12px", borderRadius: 10, border: isClient ? "2px solid #2563eb" : "1px solid #cbd5e1", backgroundColor: isClient ? "#eff6ff" : "#f8fafc", color: isClient ? "#1d4ed8" : "#334155", fontWeight: 700, cursor: "pointer" }}>
@@ -149,7 +157,7 @@ export default function EscopoVoiceBox() {
         </button>
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "110px 1fr", gap: 10, marginBottom: 14 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "110px 1fr 180px", gap: 10, marginBottom: 14 }}>
         <div>
           <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 700, color: "#475569", marginBottom: 4 }}>Estado (UF)</label>
           <select value={uf} onChange={(e) => setUf(e.target.value)} disabled={loading || recording} style={{ width: "100%", padding: "10px", borderRadius: 8, border: "1px solid #cbd5e1", fontSize: "0.95rem", backgroundColor: "#fff" }}>
@@ -158,12 +166,37 @@ export default function EscopoVoiceBox() {
         </div>
         <div>
           <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 700, color: "#475569", marginBottom: 4 }}>Cidade do Serviço</label>
-          <input type="text" value={city} onChange={(e) => setCity(e.target.value)} placeholder="Ex.: Santos, Pouso Alegre, Campinas..." disabled={loading || recording} style={{ width: "100%", padding: "10px", borderRadius: 8, border: "1px solid #cbd5e1", fontSize: "0.95rem", boxSizing: "border-box" }} />
+          <input type="text" value={city} onChange={(e) => setCity(e.target.value)} placeholder="Ex.: Santos, Pouso Alegre..." disabled={loading || recording} style={{ width: "100%", padding: "10px", borderRadius: 8, border: "1px solid #cbd5e1", fontSize: "0.95rem", boxSizing: "border-box" }} />
+        </div>
+        <div>
+          <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 700, color: "#475569", marginBottom: 4 }}>Etapa</label>
+          <select value={stage} onChange={(e) => setStage(e.target.value)} disabled={loading || recording} style={{ width: "100%", padding: "10px", borderRadius: 8, border: "1px solid #cbd5e1", fontSize: "0.95rem", backgroundColor: "#fff" }}>
+            <option value="diagnostico">Diagnóstico</option>
+            <option value="refinar">Refinar / Respostas</option>
+            <option value="vistoria">Vistoria / Entrega</option>
+          </select>
         </div>
       </div>
 
+      {!isClient && (
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 10, marginBottom: 14, padding: 12, backgroundColor: "#f0fdfa", border: "1px solid #99f6e4", borderRadius: 10 }}>
+          <div>
+            <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 700, color: "#0f766e", marginBottom: 4 }}>Deslocamento (R$)</label>
+            <input type="number" min="0" step="1" value={deslocamento} onChange={(e) => setDeslocamento(e.target.value)} placeholder="0" disabled={loading || recording} style={{ width: "100%", padding: "8px", borderRadius: 6, border: "1px solid #cbd5e1", boxSizing: "border-box" }} />
+          </div>
+          <div>
+            <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 700, color: "#0f766e", marginBottom: 4 }}>Ajudante (R$)</label>
+            <input type="number" min="0" step="1" value={ajudanteCusto} onChange={(e) => setAjudanteCusto(e.target.value)} placeholder="0" disabled={loading || recording} style={{ width: "100%", padding: "8px", borderRadius: 6, border: "1px solid #cbd5e1", boxSizing: "border-box" }} />
+          </div>
+          <div>
+            <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 700, color: "#0f766e", marginBottom: 4 }}>Outros Custos (R$)</label>
+            <input type="number" min="0" step="1" value={outrosCustos} onChange={(e) => setOutrosCustos(e.target.value)} placeholder="0" disabled={loading || recording} style={{ width: "100%", padding: "8px", borderRadius: 6, border: "1px solid #cbd5e1", boxSizing: "border-box" }} />
+          </div>
+        </div>
+      )}
+
       <form onSubmit={handleTextSubmit}>
-        <textarea rows={3} style={{ width: "100%", padding: 12, marginBottom: 12, border: "1px solid #cbd5e1", borderRadius: 10, fontSize: "1rem", boxSizing: "border-box" }} placeholder={isClient ? "Descreva o que você precisa arrumar ou construir..." : "Descreva o serviço do cliente, medidas e condições do local..."} value={text} onChange={(e) => setText(e.target.value)} disabled={loading || recording} />
+        <textarea rows={3} style={{ width: "100%", padding: 12, marginBottom: 12, border: "1px solid #cbd5e1", borderRadius: 10, fontSize: "1rem", boxSizing: "border-box" }} placeholder={isClient ? "Descreva o serviço, medidas ou responda às perguntas da IA..." : "Descreva o serviço, medidas, riscos ou o que conferir na entrega..."} value={text} onChange={(e) => setText(e.target.value)} disabled={loading || recording} />
 
         <div style={{ marginBottom: 14, display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
           <label style={{ padding: "8px 14px", backgroundColor: "#f1f5f9", border: "1px solid #cbd5e1", borderRadius: 8, cursor: "pointer", fontSize: "0.9rem", fontWeight: 600, color: "#334155" }}>
@@ -175,7 +208,7 @@ export default function EscopoVoiceBox() {
 
         <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
           <button type="submit" disabled={loading || recording} style={{ padding: "11px 20px", backgroundColor: isClient ? "#2563eb" : "#0f766e", color: "#fff", border: "none", borderRadius: 10, fontWeight: 700, cursor: loading || recording ? "not-allowed" : "pointer" }}>
-            {loading ? "Calculando orçamento local..." : isClient ? "Analisar Meu Pedido" : "Gerar Escopo e Orçamento"}
+            {loading ? "Processando com IA..." : isClient ? "Analisar Pedido" : "Gerar Escopo e Lucro"}
           </button>
 
           {!recording ? (
@@ -196,7 +229,7 @@ export default function EscopoVoiceBox() {
       {result && (
         <div style={{ marginTop: 22, padding: 18, backgroundColor: "#f8fafc", border: "1px solid #cbd5e1", borderRadius: 12 }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
-            <strong style={{ color: "#0f172a" }}>{isClient ? `Diagnóstico (${city} - ${uf})` : `Dossiê Técnico (${city} - ${uf})`}</strong>
+            <strong style={{ color: "#0f172a" }}>{isClient ? `Guia do Cliente (${city} - ${uf})` : `Dossiê do Prestador (${city} - ${uf})`}</strong>
             <button type="button" onClick={copyResult} style={{ padding: "6px 12px", backgroundColor: copied ? "#16a34a" : "#0f172a", color: "#fff", border: "none", borderRadius: 6, fontSize: "0.85rem", fontWeight: 600, cursor: "pointer" }}>
               {copied ? "Copiado!" : "Copiar para WhatsApp"}
             </button>
