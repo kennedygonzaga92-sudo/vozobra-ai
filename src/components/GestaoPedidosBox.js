@@ -157,7 +157,13 @@ export default function GestaoPedidosBox({ incomingDraft, selectedProvider = nul
           clientContact,
           exactAddress,
           clientAmount: Number(clientAmount || 0),
-        }),
+                  selectedProviderId: selectedProvider ? selectedProvider.id : null,
+          selectedProviderName: selectedProvider ? selectedProvider.name : null,
+          selectedProviderDailyRate: selectedProvider ? selectedProvider.dailyRate : null,
+          selectedProviderScore: selectedProvider ? selectedProvider.score : null,
+          platformFeeRate: 0.1,
+          providerPayoutRate: 0.9,
+}),
       });
       const data = await res.json();
       if (!res.ok) {
