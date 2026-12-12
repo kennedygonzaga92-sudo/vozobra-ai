@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { formatBRL } from "@/lib/marketplaceConstants";
 
 const STATUS_LABELS = {
   aguardando_pagamento_cliente: "Aguardando pagamento do cliente",
@@ -27,11 +28,6 @@ function getStepIndex(order) {
   if (order.serviceCompleted || order.providerAccepted || order.status === "em_execucao" || order.status === "servico_finalizado" || order.status === "valor_informado_cliente") return 2;
   if (order.clientPaid || order.status === "aprovado_para_prestador") return 1;
   return 0;
-}
-
-function formatBRL(value) {
-  const num = Number(value || 0);
-  return num.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 }
 
 export default function GestaoPedidosBox({ incomingDraft, selectedProvider = null }) {
