@@ -102,8 +102,13 @@ export async function POST(req) {
     const uf = typeof body?.uf === "string" ? body.uf : "";
     const city = typeof body?.city === "string" ? body.city : "";
 
-    const textProbe = typeof body?.text === "string" ? body.text : "";
-    const hasServiceContext = Boolean(audioBase64 || imageBase64 || looksLikeServiceTopic(textProbe) || stage === "vistoria");
+    const textInput = typeof body?.text === "string" ? body.text.trim() : "";
+    const audioBase64 = typeof body?.audioBase64 === "string" ? body.audioBase64 : "";
+    const mimeType = typeof body?.mimeType === "string" ? body.mimeType.trim() : "audio/webm";
+    const imageBase64 = typeof body?.imageBase64 === "string" ? body.imageBase64 : "";
+    const imageMimeType = typeof body?.imageMimeType === "string" ? body.imageMimeType.trim() : "image/jpeg";
+
+    const hasServiceContext = Boolean(audioBase64 || imageBase64 || looksLikeServiceTopic(textInput) || stage === "vistoria");
     const regionalContext = hasServiceContext ? `\n\n${getRegionalContext(uf, city)}` : "";
     const profitContext = role === "provider" && hasServiceContext ? `\n\n${buildProfitContext(body)}` : "";
     const stageInstruction = hasServiceContext
@@ -111,12 +116,6 @@ export async function POST(req) {
       : "";
     const basePrompt = role === "client" ? CLIENT_PROMPT : PROVIDER_PROMPT;
     const systemPrompt = `${basePrompt}${stageInstruction}${regionalContext}${profitContext}`;
-
-    const textInput = typeof body?.text === "string" ? body.text.trim() : "";
-    const audioBase64 = typeof body?.audioBase64 === "string" ? body.audioBase64 : "";
-    const mimeType = typeof body?.mimeType === "string" ? body.mimeType.trim() : "audio/webm";
-    const imageBase64 = typeof body?.imageBase64 === "string" ? body.imageBase64 : "";
-    const imageMimeType = typeof body?.imageMimeType === "string" ? body.imageMimeType.trim() : "image/jpeg";
 
     if (!textInput && !audioBase64 && !imageBase64) {
       return NextResponse.json({ error: "Envie texto, áudio ou foto." }, { status: 400 });
