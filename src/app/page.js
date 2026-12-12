@@ -61,7 +61,7 @@ export default function HomePage() {
 
       <PainelAgentesFase2Box pedido={matchPedido} selectedProvider={selectedProvider} />
 
-      <FluxoCustodiaBox pedido={matchPedido} selectedProvider={selectedProvider} />
+      <FluxoCustodiaBox pedido={matchPedido} activeOrder={matchPedido} selectedProvider={selectedProvider} />
 
       <div id="central-pedidos">
         <GestaoPedidosBox incomingDraft={draftOrder} selectedProvider={selectedProvider} />

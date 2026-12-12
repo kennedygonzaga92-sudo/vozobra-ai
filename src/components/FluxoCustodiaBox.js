@@ -10,13 +10,34 @@ const STAGES = [
   { key: "conclusao_aprovada", label: "Conclusão aprovada" },
 ];
 
-export default function FluxoCustodiaBox({ pedido = {}, selectedProvider = null }) {
+export default function FluxoCustodiaBox({
+  pedido = null,
+  activeOrder = null,
+  selectedOrder = null,
+  selectedProvider = null,
+}) {
+  const currentPedido = selectedOrder || activeOrder || pedido || {};
   const [stage, setStage] = useState("reserva_custodia");
   const [newRating, setNewRating] = useState("5");
   const [escrow, setEscrow] = useState(null);
   const [reputation, setReputation] = useState(null);
 
-  const grossAmount = Number(pedido?.clientAmount || selectedProvider?.dailyRate || 450);
+  const orderId = currentPedido?.orderId || currentPedido?.id || null;
+  const grossAmount = Number(
+    currentPedido?.clientAmount ??
+      currentPedido?.amount ??
+      currentPedido?.valorBruto ??
+      selectedProvider?.dailyRate ??
+      450
+  );
+
+  useEffect(() => {
+    if (currentPedido?.escrowStage) {
+      setStage(currentPedido.escrowStage);
+    } else {
+      setStage("reserva_custodia");
+    }
+  }, [orderId, currentPedido?.escrowStage]);
 
   useEffect(() => {
     let active = true;
@@ -27,7 +48,7 @@ export default function FluxoCustodiaBox({ pedido = {}, selectedProvider = null 
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
-              orderId: pedido?.orderId || null,
+              orderId,
               amount: grossAmount,
               stage,
             }),
@@ -36,8 +57,8 @@ export default function FluxoCustodiaBox({ pedido = {}, selectedProvider = null 
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
-              providerId: selectedProvider?.id || null,
-              providerName: selectedProvider?.name || null,
+              providerId: selectedProvider?.id || currentPedido?.providerId || null,
+              providerName: selectedProvider?.name || currentPedido?.providerName || null,
               currentRating: selectedProvider?.rating || 4.7,
               completedJobs: Number(selectedProvider?.completedJobs || 5),
               disputes: 0,
@@ -58,7 +79,18 @@ export default function FluxoCustodiaBox({ pedido = {}, selectedProvider = null 
     return () => {
       active = false;
     };
-  }, [grossAmount, stage, newRating, pedido?.orderId, selectedProvider?.id, selectedProvider?.rating, selectedProvider?.completedJobs]);
+  }, [
+    orderId,
+    grossAmount,
+    stage,
+    newRating,
+    currentPedido?.providerId,
+    currentPedido?.providerName,
+    selectedProvider?.id,
+    selectedProvider?.name,
+    selectedProvider?.rating,
+    selectedProvider?.completedJobs,
+  ]);
 
   if (!escrow) return null;
 
@@ -68,6 +100,7 @@ export default function FluxoCustodiaBox({ pedido = {}, selectedProvider = null 
         <div>
           <h3 className="text-base font-bold text-white">
             Custódia por Marcos e Reputação Pós-Serviço
+            {orderId ? ` • Pedido #${orderId}` : ""}
           </h3>
           <p className="text-xs text-slate-400">
             Bruto: <strong>{formatBRL(escrow.grossAmount)}</strong> • Taxa (10%): <strong>{formatBRL(escrow.platformFee)}</strong> • Líquido total (90%): <strong className="text-emerald-300">{formatBRL(escrow.netProviderTotal)}</strong>
