@@ -7,7 +7,7 @@ Com base na descrição do cliente (por texto ou áudio), gere um escopo técnic
 3) Faixa de Referência para Orçamento e Comissão (faixa de mão de obra no Brasil e simulação de comissão de 10%, com observação de que são estimativas)
 Se o áudio estiver inaudível ou sem detalhes claros, peça educadamente para repetir ou completar as medidas.`;
 
-export async function POST(req: Request) {
+export async function POST(req) {
   try {
     const apiKey = process.env.GEMINI_API_KEY;
     if (!apiKey) {
@@ -33,10 +33,7 @@ export async function POST(req: Request) {
       );
     }
 
-    const parts: Array<
-      | { text: string }
-      | { inlineData: { data: string; mimeType: string } }
-    > = [];
+    const parts = [];
 
     if (audioBase64) {
       const cleanMime = mimeType.split(";")[0] || "audio/webm";
@@ -86,7 +83,7 @@ export async function POST(req: Request) {
 
     const textOutput =
       data?.candidates?.[0]?.content?.parts
-        ?.map((p: { text?: string }) => p?.text || "")
+        ?.map((p) => p?.text || "")
         .join("")
         .trim() || "Não foi possível gerar o escopo.";
 

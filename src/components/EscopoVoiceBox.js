@@ -2,7 +2,7 @@
 
 import React, { useRef, useState } from "react";
 
-function blobToBase64(blob: Blob): Promise<string> {
+function blobToBase64(blob) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onloadend = () => {
@@ -22,14 +22,10 @@ export default function EscopoVoiceBox() {
   const [recording, setRecording] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
 
-  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
-  const chunksRef = useRef<BlobPart[]>([]);
+  const mediaRecorderRef = useRef(null);
+  const chunksRef = useRef([]);
 
-  async function sendPayload(payload: {
-    text?: string;
-    audioBase64?: string;
-    mimeType?: string;
-  }) {
+  async function sendPayload(payload) {
     setLoading(true);
     setErrorMsg("");
     try {
@@ -51,7 +47,7 @@ export default function EscopoVoiceBox() {
     }
   }
 
-  async function handleTextSubmit(e: React.FormEvent) {
+  async function handleTextSubmit(e) {
     e.preventDefault();
     if (!text.trim()) {
       setErrorMsg("Escreva o serviço ou grave um áudio antes de gerar.");
