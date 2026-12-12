@@ -109,7 +109,7 @@ export default function EscopoVoiceBox() {
       uf,
       city,
       stage: "refinar",
-      text: `${text.trim()}\nRespostas às perguntas: ${currentReply}`.trim()
+      text: `${text.trim()}\nPergunta para a IA: ${currentReply}`.trim()
     }, "refinar");
   }
 
@@ -271,13 +271,13 @@ export default function EscopoVoiceBox() {
 
           <form onSubmit={handleReplySubmit} style={{ marginTop: 16, paddingTop: 14, borderTop: "1px solid #cbd5e1" }}>
             <label style={{ display: "block", fontSize: "0.85rem", fontWeight: 700, color: "#1e293b", marginBottom: 6 }}>
-              Responder às perguntas para deixar mais exato
+              Perguntar para a IA (cliente ou prestador)
             </label>
             <textarea
               rows={3}
               value={replyText}
               onChange={(e) => setReplyText(e.target.value)}
-              placeholder="Responda aqui as perguntas da IA do seu jeito..."
+              placeholder="Escreva aqui sua dúvida ou pergunta para a IA..."
               disabled={loading || recording}
               style={{ width: "100%", padding: "10px", borderRadius: 8, border: "1px solid #94a3b8", fontSize: "0.95rem", boxSizing: "border-box", marginBottom: 8 }}
             />
@@ -286,7 +286,7 @@ export default function EscopoVoiceBox() {
               disabled={loading || recording || !replyText.trim()}
               style={{ padding: "10px 16px", borderRadius: 8, border: "none", backgroundColor: "#0f766e", color: "#fff", fontWeight: 700, cursor: "pointer" }}
             >
-              {loading ? "Atualizando..." : "Enviar Respostas e Refinar"}
+              {loading ? "Atualizando..." : "Perguntar para a IA"}
             </button>
           </form>
         </div>
