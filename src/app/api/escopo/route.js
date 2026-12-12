@@ -162,9 +162,22 @@ Analise o áudio e/ou a imagem e responda de forma natural e prática conforme o
       }),
     });
 
-    const data = await geminiRes.json();
+    const rawText = await geminiRes.text();
+    let data = {};
+    try {
+      data = JSON.parse(rawText);
+    } catch {
+      return NextResponse.json(
+        { error: `Resposta inválida da API Gemini (HTTP ${geminiRes.status}).` },
+        { status: 502 }
+      );
+    }
+
     if (!geminiRes.ok) {
-      return NextResponse.json({ error: data?.error?.message || "Erro na API Gemini." }, { status: 500 });
+      return NextResponse.json(
+        { error: data?.error?.message || `Erro na API Gemini (HTTP ${geminiRes.status}).` },
+        { status: geminiRes.status || 500 }
+      );
     }
 
     const result =
@@ -174,7 +187,8 @@ Analise o áudio e/ou a imagem e responda de forma natural e prática conforme o
         .trim() || "Não foi possível gerar a análise.";
 
     return NextResponse.json({ result });
-  } catch {
-    return NextResponse.json({ error: "Erro interno no servidor." }, { status: 500 });
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : "Falha inesperada";
+    return NextResponse.json({ error: `Falha no servidor: ${detail}` }, { status: 500 });
   }
 }
