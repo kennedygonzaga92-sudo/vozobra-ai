@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import {
   readAllOrders,
   writeAllOrders,
+  calculatePayoutWithDiscount,
   toProviderOrderView,
   toAdminOrderView,
 } from "@/lib/marketplaceStore";
@@ -28,7 +29,12 @@ export async function GET(req) {
     }
 
     const availableForProvider = orders
-      .filter((o) => o.status !== "aguardando_aprovacao" && o.status !== "reprovado")
+      .filter(
+        (o) =>
+          o.status !== "aguardando_aprovacao" &&
+          o.status !== "reprovado" &&
+          o.status !== "aguardando_pagamento_cliente"
+      )
       .map(toProviderOrderView);
 
     return NextResponse.json({ orders: availableForProvider });
@@ -58,10 +64,12 @@ export async function POST(req) {
         return NextResponse.json({ error: "Descreva o serviço que precisa ser feito." }, { status: 400 });
       }
 
+      const { netPayout } = calculatePayoutWithDiscount(clientAmount, 0.1);
+
       const newOrder = {
         id: `PED-${Date.now().toString(36).toUpperCase()}`,
         createdAt: new Date().toISOString(),
-        status: "aguardando_aprovacao",
+        status: "aguardando_pagamento_cliente",
         uf,
         city,
         neighborhood: neighborhood || "Região a combinar com o gestor",
@@ -71,8 +79,10 @@ export async function POST(req) {
         exactAddress,
         clientAmount: Number.isFinite(clientAmount) ? clientAmount : 0,
         clientFinalAmount: null,
-        providerPayoutAmount: Number.isFinite(clientAmount) ? clientAmount : 0,
+        clientPaid: false,
+        providerPayoutAmount: netPayout,
         payoutCompleted: false,
+        serviceCompleted: false,
         providerAccepted: false,
         providerName: "",
         clientFeedback: null,
@@ -94,29 +104,69 @@ export async function POST(req) {
       if (!isAuthorizedAdmin(req, body)) {
         return NextResponse.json({ error: "Senha de gestor inválida." }, { status: 401 });
       }
-      const nextStatus = typeof body?.status === "string" ? body.status : orders[idx].status;
-      const payout =
-        body?.providerPayoutAmount !== undefined
-          ? Number(body.providerPayoutAmount)
-          : orders[idx].providerPayoutAmount;
+
+      const current = orders[idx];
+      const clientPaid =
+        typeof body?.clientPaid === "boolean" ? body.clientPaid : Boolean(current.clientPaid);
+      const serviceCompleted =
+        typeof body?.serviceCompleted === "boolean"
+          ? body.serviceCompleted
+          : Boolean(current.serviceCompleted);
       const payoutCompleted =
-        typeof body?.payoutCompleted === "boolean" ? body.payoutCompleted : orders[idx].payoutCompleted;
+        typeof body?.payoutCompleted === "boolean" ? body.payoutCompleted : Boolean(current.payoutCompleted);
+
+      const assignedProvider =
+        typeof body?.providerName === "string" && body.providerName.trim()
+          ? body.providerName.trim()
+          : current.providerName;
+
+      const grossRef = Number(current.clientFinalAmount ?? current.clientAmount ?? 0);
+      const { netPayout: autoNet } = calculatePayoutWithDiscount(grossRef, 0.1);
+      const payout =
+        body?.providerPayoutAmount !== undefined && body.providerPayoutAmount !== ""
+          ? Number(body.providerPayoutAmount)
+          : autoNet;
+
+      let nextStatus = typeof body?.status === "string" ? body.status : current.status;
+
+      if (!clientPaid && nextStatus === "aprovado_para_prestador") {
+        return NextResponse.json(
+          { error: "Confirme primeiro que o cliente pagou para você antes de aprovar ao prestador." },
+          { status: 400 }
+        );
+      }
+
+      if (payoutCompleted) {
+        nextStatus = "repasse_concluido";
+      } else if (serviceCompleted && nextStatus === "em_execucao") {
+        nextStatus = "servico_finalizado";
+      } else if (clientPaid && assignedProvider && nextStatus === "aguardando_pagamento_cliente") {
+        nextStatus = "aprovado_para_prestador";
+      }
 
       orders[idx] = {
-        ...orders[idx],
-        status: nextStatus,
-        providerPayoutAmount: Number.isFinite(payout) ? payout : orders[idx].providerPayoutAmount,
+        ...current,
+        clientPaid,
+        providerName: assignedProvider,
+        providerAccepted: Boolean(assignedProvider) || Boolean(current.providerAccepted),
+        serviceCompleted,
         payoutCompleted,
+        providerPayoutAmount: Number.isFinite(payout) ? payout : autoNet,
+        status: nextStatus,
       };
+
       writeAllOrders(orders);
       return NextResponse.json({ ok: true, order: toAdminOrderView(orders[idx]) });
     }
 
     if (action === "provider_accept") {
-      if (orders[idx].status !== "aprovado_para_prestador") {
-        return NextResponse.json({ error: "Serviço não está liberado para aceite." }, { status: 400 });
+      if (!orders[idx].clientPaid) {
+        return NextResponse.json(
+          { error: "Serviço só é liberado após confirmação de pagamento do cliente ao gestor." },
+          { status: 400 }
+        );
       }
-      const providerName = String(body?.providerName || "").trim() || "Prestador cadastrado";
+      const providerName = String(body?.providerName || "").trim() || orders[idx].providerName || "Prestador cadastrado";
       orders[idx] = {
         ...orders[idx],
         providerAccepted: true,
@@ -127,15 +177,27 @@ export async function POST(req) {
       return NextResponse.json({ ok: true, order: toProviderOrderView(orders[idx]) });
     }
 
+    if (action === "provider_finish_service") {
+      orders[idx] = {
+        ...orders[idx],
+        serviceCompleted: true,
+        status: orders[idx].payoutCompleted ? "repasse_concluido" : "servico_finalizado",
+      };
+      writeAllOrders(orders);
+      return NextResponse.json({ ok: true });
+    }
+
     if (action === "client_confirm_value") {
       const finalVal = Number(body?.clientFinalAmount);
       if (!Number.isFinite(finalVal) || finalVal <= 0) {
         return NextResponse.json({ error: "Informe um valor final válido." }, { status: 400 });
       }
+      const { netPayout } = calculatePayoutWithDiscount(finalVal, 0.1);
       orders[idx] = {
         ...orders[idx],
         clientFinalAmount: finalVal,
-        status: "valor_informado_cliente",
+        providerPayoutAmount: netPayout,
+        status: orders[idx].payoutCompleted ? "repasse_concluido" : "valor_informado_cliente",
       };
       writeAllOrders(orders);
       return NextResponse.json({ ok: true });

@@ -30,7 +30,16 @@ export function writeAllOrders(orders) {
   fs.writeFileSync(DB_FILE, JSON.stringify({ orders }, null, 2), "utf8");
 }
 
+export function calculatePayoutWithDiscount(grossAmount, discountRate = 0.1) {
+  const gross = Math.max(0, Number(grossAmount || 0));
+  const feeAmount = Number((gross * discountRate).toFixed(2));
+  const netPayout = Number((gross - feeAmount).toFixed(2));
+  return { grossAmount: gross, feeAmount, netPayout };
+}
+
 export function toProviderOrderView(order) {
+  const baseAmount = Number(order.clientFinalAmount ?? order.clientAmount ?? 0);
+  const { netPayout } = calculatePayoutWithDiscount(baseAmount, 0.1);
   return {
     id: order.id,
     createdAt: order.createdAt,
@@ -39,14 +48,23 @@ export function toProviderOrderView(order) {
     city: order.city,
     neighborhood: order.neighborhood,
     serviceSummary: order.serviceSummary,
-    providerPayoutAmount: order.providerPayoutAmount,
+    clientPaid: Boolean(order.clientPaid),
+    providerPayoutAmount: order.providerPayoutAmount ?? netPayout,
     providerAccepted: Boolean(order.providerAccepted),
     providerName: order.providerName || "",
+    serviceCompleted: Boolean(order.serviceCompleted),
+    payoutCompleted: Boolean(order.payoutCompleted),
     clientFeedback: order.clientFeedback || null,
     providerFeedback: order.providerFeedback || null,
   };
 }
 
 export function toAdminOrderView(order) {
-  return { ...order };
+  const baseAmount = Number(order.clientFinalAmount ?? order.clientAmount ?? 0);
+  const calc = calculatePayoutWithDiscount(baseAmount, 0.1);
+  return {
+    ...order,
+    feeAmount: calc.feeAmount,
+    calculatedNetPayout: calc.netPayout,
+  };
 }

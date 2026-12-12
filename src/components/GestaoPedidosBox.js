@@ -3,11 +3,13 @@
 import { useEffect, useState } from "react";
 
 const STATUS_LABEL = {
-  aguardando_aprovacao: "Aguardando a tua aprovação",
-  aprovado_para_prestador: "Aprovado para prestadores",
-  em_execucao: "Em execução",
+  aguardando_pagamento_cliente: "Aguardando pagamento do cliente para o gestor",
+  aguardando_aprovacao: "Aguardando aprovação do gestor",
+  aprovado_para_prestador: "Pago pelo cliente • Liberado para prestador",
+  em_execucao: "Em execução pelo prestador",
   valor_informado_cliente: "Valor final informado pelo cliente",
-  repasse_concluido: "Repasse concluído / Finalizado",
+  servico_finalizado: "Serviço finalizado • Aguardando depósito (-10%)",
+  repasse_concluido: "Repasse concluído (-10% descontado)",
   reprovado: "Reprovado",
 };
 
@@ -16,10 +18,16 @@ function formatBRL(val) {
   return n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 }
 
+function calcDiscount10(gross) {
+  const n = Math.max(0, Number(gross || 0));
+  const fee = Number((n * 0.1).toFixed(2));
+  const net = Number((n - fee).toFixed(2));
+  return { gross: n, fee, net };
+}
+
 export default function GestaoPedidosBox({ defaultUf = "SP", defaultCity = "" }) {
   const [activeTab, setActiveTab] = useState("cliente");
 
-  // Formulário do cliente
   const [uf, setUf] = useState(defaultUf || "SP");
   const [city, setCity] = useState(defaultCity || "");
   const [neighborhood, setNeighborhood] = useState("");
@@ -30,15 +38,14 @@ export default function GestaoPedidosBox({ defaultUf = "SP", defaultCity = "" })
   const [exactAddress, setExactAddress] = useState("");
   const [creatingOrder, setCreatingOrder] = useState(false);
 
-  // Prestador e listas
   const [providerName, setProviderName] = useState("");
   const [providerOrders, setProviderOrders] = useState([]);
   const [adminPass, setAdminPass] = useState("");
   const [adminUnlocked, setAdminUnlocked] = useState(false);
   const [adminOrders, setAdminOrders] = useState([]);
   const [payoutEdits, setPayoutEdits] = useState({});
+  const [providerAssignEdits, setProviderAssignEdits] = useState({});
 
-  // Valor final do cliente e feedbacks
   const [finalAmountByOrder, setFinalAmountByOrder] = useState({});
   const [feedbackDrafts, setFeedbackDrafts] = useState({});
   const [statusMsg, setStatusMsg] = useState("");
@@ -60,7 +67,7 @@ export default function GestaoPedidosBox({ defaultUf = "SP", defaultCity = "" })
         setProviderOrders(data.orders);
       }
     } catch {
-      // ignora erro transitório de rede ao carregar lista
+      // ignora erro transitório
     }
   }
 
@@ -80,11 +87,17 @@ export default function GestaoPedidosBox({ defaultUf = "SP", defaultCity = "" })
       setAdminUnlocked(true);
       const list = Array.isArray(data.orders) ? data.orders : [];
       setAdminOrders(list);
-      const nextEdits = {};
+
+      const nextPayouts = {};
+      const nextProviders = {};
       for (const o of list) {
-        nextEdits[o.id] = String(o.providerPayoutAmount ?? o.clientAmount ?? 0);
+        const refVal = Number(o.clientFinalAmount ?? o.clientAmount ?? 0);
+        const { net } = calcDiscount10(refVal);
+        nextPayouts[o.id] = String(o.providerPayoutAmount ?? net);
+        nextProviders[o.id] = o.providerName || "";
       }
-      setPayoutEdits(nextEdits);
+      setPayoutEdits(nextPayouts);
+      setProviderAssignEdits(nextProviders);
     } catch {
       setErrorMsg("Erro ao consultar pedidos do gestor.");
     }
@@ -119,7 +132,7 @@ export default function GestaoPedidosBox({ defaultUf = "SP", defaultCity = "" })
       if (!res.ok) {
         setErrorMsg(data?.error || "Erro ao enviar o pedido.");
       } else {
-        setStatusMsg(`Pedido ${data.orderId} enviado para a tua aprovação.`);
+        setStatusMsg(`Pedido ${data.orderId} criado. Aguarda o teu pagamento para liberação e seleção do prestador.`);
         setServiceSummary("");
         setClientAmount("");
         setClientName("");
@@ -135,10 +148,21 @@ export default function GestaoPedidosBox({ defaultUf = "SP", defaultCity = "" })
     }
   }
 
-  async function handleAdminAction(orderId, nextStatus, markPayoutDone = false) {
+  async function handleAdminUpdate(order, overrides = {}) {
     setErrorMsg("");
     setStatusMsg("");
-    const payoutVal = Number(payoutEdits[orderId] ?? 0);
+    const assignedName =
+      overrides.providerName !== undefined
+        ? overrides.providerName
+        : providerAssignEdits[order.id] ?? order.providerName ?? "";
+
+    const refGross = Number(order.clientFinalAmount ?? order.clientAmount ?? 0);
+    const { net } = calcDiscount10(refGross);
+    const payoutVal =
+      overrides.providerPayoutAmount !== undefined
+        ? Number(overrides.providerPayoutAmount)
+        : Number(payoutEdits[order.id] ?? net);
+
     try {
       const res = await fetch("/api/pedidos", {
         method: "POST",
@@ -149,17 +173,26 @@ export default function GestaoPedidosBox({ defaultUf = "SP", defaultCity = "" })
         body: JSON.stringify({
           action: "admin_update",
           adminPass,
-          orderId,
-          status: nextStatus,
+          orderId: order.id,
+          clientPaid: overrides.clientPaid !== undefined ? overrides.clientPaid : Boolean(order.clientPaid),
+          providerName: assignedName,
+          serviceCompleted:
+            overrides.serviceCompleted !== undefined
+              ? overrides.serviceCompleted
+              : Boolean(order.serviceCompleted),
+          payoutCompleted:
+            overrides.payoutCompleted !== undefined
+              ? overrides.payoutCompleted
+              : Boolean(order.payoutCompleted),
           providerPayoutAmount: payoutVal,
-          payoutCompleted: markPayoutDone,
+          status: overrides.status !== undefined ? overrides.status : order.status,
         }),
       });
       const data = await res.json();
       if (!res.ok) {
         setErrorMsg(data?.error || "Erro ao atualizar o pedido.");
       } else {
-        setStatusMsg(`Pedido ${orderId} atualizado.`);
+        setStatusMsg(`Pedido ${order.id} atualizado com sucesso.`);
         await loadAdminOrders();
         await loadProviderOrders();
       }
@@ -185,12 +218,37 @@ export default function GestaoPedidosBox({ defaultUf = "SP", defaultCity = "" })
       if (!res.ok) {
         setErrorMsg(data?.error || "Não foi possível aceitar o serviço.");
       } else {
-        setStatusMsg("Serviço assumido. A coordenação de acesso e valores passa pelo gestor.");
+        setStatusMsg("Serviço assumido. Contato e morada exata continuam sob controle do gestor.");
         await loadProviderOrders();
         if (adminUnlocked) await loadAdminOrders();
       }
     } catch {
       setErrorMsg("Falha ao aceitar o serviço.");
+    }
+  }
+
+  async function handleProviderFinish(orderId) {
+    setErrorMsg("");
+    setStatusMsg("");
+    try {
+      const res = await fetch("/api/pedidos", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "provider_finish_service",
+          orderId,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setErrorMsg(data?.error || "Erro ao marcar serviço como finalizado.");
+      } else {
+        setStatusMsg("Serviço marcado como finalizado para depósito do gestor com 10% de desconto.");
+        await loadProviderOrders();
+        if (adminUnlocked) await loadAdminOrders();
+      }
+    } catch {
+      setErrorMsg("Falha ao finalizar o serviço.");
     }
   }
 
@@ -212,7 +270,7 @@ export default function GestaoPedidosBox({ defaultUf = "SP", defaultCity = "" })
       if (!res.ok) {
         setErrorMsg(data?.error || "Erro ao registar o valor final.");
       } else {
-        setStatusMsg("Valor final registado para conferência e repasse do gestor.");
+        setStatusMsg("Valor final registado para conferência do gestor.");
         await loadProviderOrders();
         if (adminUnlocked) await loadAdminOrders();
       }
@@ -269,10 +327,10 @@ export default function GestaoPedidosBox({ defaultUf = "SP", defaultCity = "" })
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
         <div>
           <h2 className="text-lg font-semibold text-slate-900">
-            Central de pedidos, aprovação, repasse e feedback
+            Central de pedidos, aprovação, repasse (-10%) e feedback
           </h2>
           <p className="text-sm text-slate-600">
-            Tudo passa pela tua aprovação: o prestador não vê o contacto nem a morada exata do cliente.
+            Cliente paga a você primeiro, você seleciona o prestador e repassa após a conclusão com 10% de desconto.
           </p>
         </div>
 
@@ -354,7 +412,7 @@ export default function GestaoPedidosBox({ defaultUf = "SP", defaultCity = "" })
                   type="text"
                   value={city}
                   onChange={(e) => setCity(e.target.value)}
-                  placeholder="Ex.: Santos"
+                  placeholder="Ex.: Pouso Alegre"
                   className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
                 />
               </div>
@@ -366,7 +424,7 @@ export default function GestaoPedidosBox({ defaultUf = "SP", defaultCity = "" })
                   type="text"
                   value={neighborhood}
                   onChange={(e) => setNeighborhood(e.target.value)}
-                  placeholder="Ex.: Gonzaga"
+                  placeholder="Ex.: Centro"
                   className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
                 />
               </div>
@@ -388,7 +446,7 @@ export default function GestaoPedidosBox({ defaultUf = "SP", defaultCity = "" })
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
                 <label className="block text-xs font-medium text-slate-600">
-                  Valor que estás a passar para o serviço (R$)
+                  Valor que vais pagar pelo serviço (R$)
                 </label>
                 <input
                   type="number"
@@ -396,7 +454,7 @@ export default function GestaoPedidosBox({ defaultUf = "SP", defaultCity = "" })
                   min="0"
                   value={clientAmount}
                   onChange={(e) => setClientAmount(e.target.value)}
-                  placeholder="Ex.: 450.00"
+                  placeholder="Ex.: 430.00"
                   className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
                 />
               </div>
@@ -446,17 +504,17 @@ export default function GestaoPedidosBox({ defaultUf = "SP", defaultCity = "" })
               disabled={creatingOrder}
               className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
             >
-              {creatingOrder ? "A enviar..." : "Enviar pedido para aprovação"}
+              {creatingOrder ? "A enviar..." : "Enviar pedido"}
             </button>
           </form>
 
           <div className="space-y-3">
             <h3 className="text-sm font-semibold text-slate-800">
-              Pedidos liberados / em andamento (informar valor final e avaliar prestador)
+              Pedidos liberados após pagamento (informar valor final e avaliar prestador)
             </h3>
             {providerOrders.length === 0 ? (
               <p className="text-sm text-slate-500">
-                Ainda não há pedidos liberados nesta lista. Assim que aprovares no Painel do Gestor, aparecem aqui.
+                Ainda não há pedidos liberados nesta lista. Eles aparecem após confirmares o pagamento do cliente e selecionares o prestador no Painel do Gestor.
               </p>
             ) : (
               providerOrders.map((order) => {
@@ -473,7 +531,8 @@ export default function GestaoPedidosBox({ defaultUf = "SP", defaultCity = "" })
                     </div>
                     <p className="text-sm text-slate-800">{order.serviceSummary}</p>
                     <p className="text-xs text-slate-600">
-                      Valor combinado / repasse: <strong>{formatBRL(order.providerPayoutAmount)}</strong>
+                      Prestador atribuído: <strong>{order.providerName || "Em seleção pelo gestor"}</strong> •
+                      Repasse líquido (-10%): <strong>{formatBRL(order.providerPayoutAmount)}</strong>
                     </p>
 
                     <div className="flex flex-wrap items-center gap-2">
@@ -561,12 +620,12 @@ export default function GestaoPedidosBox({ defaultUf = "SP", defaultCity = "" })
               className="mt-1 w-full max-w-sm rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
             />
             <p className="mt-2 text-xs text-slate-500">
-              Por segurança e controlo do gestor, contacto e morada exata do cliente não são exibidos aqui.
+              Contato e morada exata do cliente não são exibidos aqui. O repasse é depositado após finalização com 10% de desconto.
             </p>
           </div>
 
           {providerOrders.length === 0 ? (
-            <p className="text-sm text-slate-500">Nenhum serviço aprovado disponível no momento.</p>
+            <p className="text-sm text-slate-500">Nenhum serviço pago e liberado disponível no momento.</p>
           ) : (
             providerOrders.map((order) => {
               const draft = feedbackDrafts[`${order.id}_client`] || { rating: 5, comment: "" };
@@ -582,18 +641,31 @@ export default function GestaoPedidosBox({ defaultUf = "SP", defaultCity = "" })
                   </div>
                   <p className="text-sm text-slate-800">{order.serviceSummary}</p>
                   <p className="text-xs text-slate-700">
-                    Valor de repasse definido: <strong>{formatBRL(order.providerPayoutAmount)}</strong>
+                    Prestador selecionado: <strong>{order.providerName || "A definir"}</strong> • Valor a receber após finalização (-10%):{" "}
+                    <strong>{formatBRL(order.providerPayoutAmount)}</strong>
                   </p>
 
-                  {order.status === "aprovado_para_prestador" && (
-                    <button
-                      type="button"
-                      onClick={() => handleProviderAccept(order.id)}
-                      className="rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-medium text-white hover:bg-emerald-700"
-                    >
-                      Aceitar serviço (aguardar coordenação do gestor)
-                    </button>
-                  )}
+                  <div className="flex flex-wrap gap-2">
+                    {!order.providerAccepted && (
+                      <button
+                        type="button"
+                        onClick={() => handleProviderAccept(order.id)}
+                        className="rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-medium text-white hover:bg-emerald-700"
+                      >
+                        Aceitar serviço
+                      </button>
+                    )}
+
+                    {!order.serviceCompleted && (
+                      <button
+                        type="button"
+                        onClick={() => handleProviderFinish(order.id)}
+                        className="rounded-lg bg-slate-800 px-3.5 py-2 text-xs font-medium text-white hover:bg-slate-900"
+                      >
+                        Marcar serviço como finalizado
+                      </button>
+                    )}
+                  </div>
 
                   <div className="border-t border-slate-100 pt-3">
                     <p className="text-xs font-semibold text-slate-700">
@@ -673,86 +745,154 @@ export default function GestaoPedidosBox({ defaultUf = "SP", defaultCity = "" })
               {adminOrders.length === 0 ? (
                 <p className="text-sm text-slate-500">Nenhum pedido registado até ao momento.</p>
               ) : (
-                adminOrders.map((order) => (
-                  <div key={order.id} className="space-y-3 rounded-xl border border-slate-200 p-4">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-xs font-bold text-slate-800">
-                        {order.id} • {order.city || "-"} - {order.uf || "-"}
-                      </span>
-                      <span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-medium text-amber-900">
-                        {STATUS_LABEL[order.status] || order.status}
-                      </span>
+                adminOrders.map((order) => {
+                  const grossReference = Number(order.clientFinalAmount ?? order.clientAmount ?? 0);
+                  const { gross, fee, net } = calcDiscount10(grossReference);
+
+                  return (
+                    <div key={order.id} className="space-y-3 rounded-xl border border-slate-200 p-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-xs font-bold text-slate-800">
+                          {order.id} • {order.city || "-"} - {order.uf || "-"}
+                        </span>
+                        <span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-medium text-amber-900">
+                          {STATUS_LABEL[order.status] || order.status}
+                        </span>
+                      </div>
+
+                      <p className="text-sm text-slate-900">{order.serviceSummary}</p>
+
+                      <div className="grid grid-cols-1 gap-2 rounded-lg bg-slate-50 p-3 text-xs text-slate-700 sm:grid-cols-2">
+                        <div>
+                          <strong>Cliente (privado):</strong> {order.clientName || "Não informado"}
+                        </div>
+                        <div>
+                          <strong>Contacto (privado):</strong> {order.clientContact || "Não informado"}
+                        </div>
+                        <div className="sm:col-span-2">
+                          <strong>Morada exata (privada):</strong> {order.exactAddress || "Não informada"}
+                        </div>
+                        <div>
+                          <strong>Pagamento do cliente para você:</strong>{" "}
+                          {order.clientPaid ? "Confirmado (recebido)" : "Aguardando pagamento"}
+                        </div>
+                        <div>
+                          <strong>Valor base do cliente:</strong> {formatBRL(gross)}
+                        </div>
+                        <div>
+                          <strong>Teu desconto (10%):</strong> {formatBRL(fee)}
+                        </div>
+                        <div>
+                          <strong>Repasse calculado ao prestador (90%):</strong> {formatBRL(net)}
+                        </div>
+                        <div>
+                          <strong>Finalização do serviço:</strong>{" "}
+                          {order.serviceCompleted ? "Finalizado" : "Em andamento / pendente"}
+                        </div>
+                        <div>
+                          <strong>Depósito / repasse ao prestador:</strong>{" "}
+                          {order.payoutCompleted ? "Depositado" : "Pendente"}
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                        <div>
+                          <label className="block text-xs font-medium text-slate-700">
+                            Selecionar / atribuir prestador de serviço:
+                          </label>
+                          <input
+                            type="text"
+                            value={providerAssignEdits[order.id] ?? ""}
+                            onChange={(e) =>
+                              setProviderAssignEdits((prev) => ({ ...prev, [order.id]: e.target.value }))
+                            }
+                            placeholder="Nome do prestador selecionado após pagamento"
+                            className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-medium text-slate-700">
+                            Valor de repasse ao prestador (-10%):
+                          </label>
+                          <div className="mt-1 flex items-center gap-2">
+                            <input
+                              type="number"
+                              step="0.01"
+                              min="0"
+                              value={payoutEdits[order.id] ?? String(net)}
+                              onChange={(e) =>
+                                setPayoutEdits((prev) => ({ ...prev, [order.id]: e.target.value }))
+                              }
+                              className="w-36 rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm"
+                            />
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setPayoutEdits((prev) => ({ ...prev, [order.id]: String(net) }))
+                              }
+                              className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs text-slate-700 hover:bg-slate-100"
+                            >
+                              Aplicar -10% ({formatBRL(net)})
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleAdminUpdate(order, {
+                              clientPaid: true,
+                              status: "aprovado_para_prestador",
+                              providerPayoutAmount: net,
+                            })
+                          }
+                          className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-700"
+                        >
+                          1. Confirmar pagamento do cliente e liberar prestador
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleAdminUpdate(order, {
+                              serviceCompleted: true,
+                              status: "servico_finalizado",
+                            })
+                          }
+                          className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700"
+                        >
+                          2. Marcar serviço finalizado
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleAdminUpdate(order, {
+                              serviceCompleted: true,
+                              payoutCompleted: true,
+                              providerPayoutAmount: payoutEdits[order.id] ?? net,
+                              status: "repasse_concluido",
+                            })
+                          }
+                          className="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800"
+                        >
+                          3. Depositar ao prestador (-10%)
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => handleAdminUpdate(order, { status: "reprovado" })}
+                          className="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-red-700"
+                        >
+                          Reprovar
+                        </button>
+                      </div>
                     </div>
-
-                    <p className="text-sm text-slate-900">{order.serviceSummary}</p>
-
-                    <div className="grid grid-cols-1 gap-2 rounded-lg bg-slate-50 p-3 text-xs text-slate-700 sm:grid-cols-2">
-                      <div>
-                        <strong>Cliente (privado):</strong> {order.clientName || "Não informado"}
-                      </div>
-                      <div>
-                        <strong>Contacto (privado):</strong> {order.clientContact || "Não informado"}
-                      </div>
-                      <div className="sm:col-span-2">
-                        <strong>Morada exata (privada):</strong> {order.exactAddress || "Não informada"}
-                      </div>
-                      <div>
-                        <strong>Valor passado pelo cliente:</strong> {formatBRL(order.clientAmount)}
-                      </div>
-                      <div>
-                        <strong>Valor final informado pelo cliente:</strong>{" "}
-                        {order.clientFinalAmount ? formatBRL(order.clientFinalAmount) : "Pendente"}
-                      </div>
-                      <div>
-                        <strong>Prestador que aceitou:</strong> {order.providerName || "Ainda nenhum"}
-                      </div>
-                      <div>
-                        <strong>Repasse ao prestador:</strong>{" "}
-                        {order.payoutCompleted ? "Concluído" : "Pendente"}
-                      </div>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-2">
-                      <label className="text-xs font-medium text-slate-700">
-                        Valor de repasse (R$):
-                      </label>
-                      <input
-                        type="number"
-                        step="0.01"
-                        min="0"
-                        value={payoutEdits[order.id] ?? ""}
-                        onChange={(e) =>
-                          setPayoutEdits((prev) => ({ ...prev, [order.id]: e.target.value }))
-                        }
-                        className="w-32 rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm"
-                      />
-
-                      <button
-                        type="button"
-                        onClick={() => handleAdminAction(order.id, "aprovado_para_prestador", false)}
-                        className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-700"
-                      >
-                        Aprovar para prestador
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => handleAdminAction(order.id, "reprovado", false)}
-                        className="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-red-700"
-                      >
-                        Reprovar
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => handleAdminAction(order.id, "repasse_concluido", true)}
-                        className="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800"
-                      >
-                        Confirmar repasse ao prestador
-                      </button>
-                    </div>
-                  </div>
-                ))
+                  );
+                })
               )}
             </div>
           )}
