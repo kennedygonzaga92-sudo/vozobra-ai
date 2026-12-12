@@ -16,6 +16,14 @@ function isAuthorizedAdmin(req, body) {
   return headerPass === ADMIN_PASS || bodyPass === ADMIN_PASS;
 }
 
+function formatErrorDetail(err, fallbackMessage) {
+  if (!(err instanceof Error)) {
+    return fallbackMessage;
+  }
+  const causeCode = err?.cause?.code || err?.cause?.message || "";
+  return causeCode ? `${err.message} [${causeCode}]` : err.message;
+}
+
 export async function GET(req) {
   try {
     const { searchParams } = new URL(req.url);
@@ -47,7 +55,7 @@ export async function GET(req) {
       providerReputation: analytics.providerReputation,
     });
   } catch (err) {
-    const detail = err instanceof Error ? err.message : "Erro ao carregar pedidos.";
+    const detail = formatErrorDetail(err, "Erro ao carregar pedidos.");
     return NextResponse.json({ error: detail }, { status: 500 });
   }
 }
@@ -238,7 +246,7 @@ export async function POST(req) {
 
     return NextResponse.json({ error: "Ação desconhecida." }, { status: 400 });
   } catch (err) {
-    const detail = err instanceof Error ? err.message : "Erro ao processar solicitação.";
+    const detail = formatErrorDetail(err, "Erro ao processar solicitação.");
     return NextResponse.json({ error: detail }, { status: 500 });
   }
 }
