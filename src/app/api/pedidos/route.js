@@ -144,6 +144,13 @@ export async function POST(req) {
         );
       }
 
+      if (current.payoutCompleted && payoutCompleted && nextStatus === "repasse_concluido") {
+        return NextResponse.json(
+          { error: "O repasse deste pedido já foi concluído anteriormente." },
+          { status: 400 }
+        );
+      }
+
       if (payoutCompleted) {
         nextStatus = "repasse_concluido";
       } else if (serviceCompleted && nextStatus === "em_execucao") {

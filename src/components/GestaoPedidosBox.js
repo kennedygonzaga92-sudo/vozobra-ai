@@ -578,6 +578,23 @@ export default function GestaoPedidosBox() {
                       </p>
                     )}
 
+                    {(order.clientFeedback || order.providerFeedback) && (
+                      <div className="mt-3 space-y-1.5 text-xs">
+                        {order.clientFeedback && (
+                          <div className="rounded-lg border border-slate-200 bg-slate-50 p-2">
+                            <strong>Avaliação do cliente:</strong> {"★".repeat(order.clientFeedback.rating)} —{" "}
+                            {order.clientFeedback.comment}
+                          </div>
+                        )}
+                        {order.providerFeedback && (
+                          <div className="rounded-lg border border-slate-200 bg-slate-50 p-2">
+                            <strong>Sua avaliação ao cliente:</strong> {"★".repeat(order.providerFeedback.rating)} —{" "}
+                            {order.providerFeedback.comment}
+                          </div>
+                        )}
+                      </div>
+                    )}
+
                     <div className="mt-4 flex flex-wrap gap-2">
                       {!order.providerAccepted && (
                         <button
@@ -664,6 +681,18 @@ export default function GestaoPedidosBox() {
 
           {adminUnlocked && adminSummary && (
             <>
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs text-slate-700">
+                <span>
+                  Persistência ativa:{" "}
+                  <strong>
+                    {adminSummary.storageMode === "supabase"
+                      ? "Supabase (banco em nuvem)"
+                      : "Fallback local (/tmp)"}
+                  </strong>
+                </span>
+                <span>Comissão padrão do gestor: 10% • Repasse ao prestador: 90%</span>
+              </div>
+
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
                   <p className="text-xs font-medium text-slate-500">Recebido dos clientes</p>
@@ -690,6 +719,36 @@ export default function GestaoPedidosBox() {
                   </p>
                 </div>
               </div>
+
+              {Array.isArray(adminSummary.providerBreakdown) &&
+                adminSummary.providerBreakdown.length > 0 && (
+                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+                    <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+                      Resumo por prestador
+                    </h3>
+                    <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                      {adminSummary.providerBreakdown.map((prov) => {
+                        const rep = adminSummary.providerReputation?.[prov.name.toLowerCase()];
+                        return (
+                          <div
+                            key={prov.name}
+                            className="rounded-lg border border-slate-200 bg-white p-3 text-xs text-slate-700"
+                          >
+                            <div className="font-bold text-slate-900">
+                              {prov.name} {rep ? <span className="text-amber-700">• ★ {rep.avg}</span> : null}
+                            </div>
+                            <div className="mt-1">
+                              Serviços: <strong>{prov.ordersCount}</strong> ({prov.completedCount} concluídos)
+                            </div>
+                            <div className="mt-0.5 text-emerald-700">
+                              Recebido líquido: <strong>{formatBRL(prov.paidNetTotal)}</strong>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
 
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex flex-wrap gap-1.5">

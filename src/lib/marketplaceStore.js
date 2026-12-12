@@ -110,6 +110,7 @@ export function computeMarketplaceAnalytics(orders) {
 
   const providerRatings = {};
   const clientRatings = {};
+  const providerStats = {};
 
   for (const o of orders) {
     const baseAmount = Number(o.clientFinalAmount ?? o.clientAmount ?? 0);
@@ -132,6 +133,27 @@ export function computeMarketplaceAnalytics(orders) {
       completedCount += 1;
     } else if (o.status !== "reprovado" && o.status !== "aguardando_pagamento_cliente") {
       activeCount += 1;
+    }
+
+    if (o.providerName && o.providerName.trim()) {
+      const pKey = o.providerName.trim().toLowerCase();
+      if (!providerStats[pKey]) {
+        providerStats[pKey] = {
+          name: o.providerName.trim(),
+          ordersCount: 0,
+          completedCount: 0,
+          paidNetTotal: 0,
+        };
+      }
+      providerStats[pKey].ordersCount += 1;
+      if (o.serviceCompleted || o.payoutCompleted) {
+        providerStats[pKey].completedCount += 1;
+      }
+      if (o.payoutCompleted) {
+        providerStats[pKey].paidNetTotal = Number(
+          (providerStats[pKey].paidNetTotal + actualNet).toFixed(2)
+        );
+      }
     }
 
     if (o.providerName && o.clientFeedback?.rating) {
@@ -176,6 +198,7 @@ export function computeMarketplaceAnalytics(orders) {
     completedCount,
     providerReputation: formatAvg(providerRatings),
     clientReputation: formatAvg(clientRatings),
+    providerBreakdown: Object.values(providerStats),
   };
 }
 
