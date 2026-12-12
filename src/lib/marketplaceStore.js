@@ -99,6 +99,86 @@ export function calculatePayoutWithDiscount(grossAmount, discountRate = 0.1) {
   return { grossAmount: gross, feeAmount, netPayout };
 }
 
+export function computeMarketplaceAnalytics(orders) {
+  let totalGrossPaid = 0;
+  let totalPlatformProfit = 0;
+  let totalPaidToProviders = 0;
+  let pendingProviderPayout = 0;
+  let awaitingClientPaymentCount = 0;
+  let activeCount = 0;
+  let completedCount = 0;
+
+  const providerRatings = {};
+  const clientRatings = {};
+
+  for (const o of orders) {
+    const baseAmount = Number(o.clientFinalAmount ?? o.clientAmount ?? 0);
+    const { feeAmount, netPayout } = calculatePayoutWithDiscount(baseAmount, 0.1);
+    const actualNet = Number(o.providerPayoutAmount ?? netPayout);
+
+    if (o.clientPaid) {
+      totalGrossPaid += baseAmount;
+      totalPlatformProfit += Number((baseAmount - actualNet).toFixed(2)) || feeAmount;
+      if (o.payoutCompleted) {
+        totalPaidToProviders += actualNet;
+      } else if (o.status !== "reprovado") {
+        pendingProviderPayout += actualNet;
+      }
+    } else if (o.status === "aguardando_pagamento_cliente") {
+      awaitingClientPaymentCount += 1;
+    }
+
+    if (o.payoutCompleted) {
+      completedCount += 1;
+    } else if (o.status !== "reprovado" && o.status !== "aguardando_pagamento_cliente") {
+      activeCount += 1;
+    }
+
+    if (o.providerName && o.clientFeedback?.rating) {
+      const key = o.providerName.trim().toLowerCase();
+      if (!providerRatings[key]) {
+        providerRatings[key] = { name: o.providerName.trim(), sum: 0, count: 0 };
+      }
+      providerRatings[key].sum += Number(o.clientFeedback.rating);
+      providerRatings[key].count += 1;
+    }
+
+    if (o.clientName && o.providerFeedback?.rating) {
+      const key = o.clientName.trim().toLowerCase();
+      if (!clientRatings[key]) {
+        clientRatings[key] = { name: o.clientName.trim(), sum: 0, count: 0 };
+      }
+      clientRatings[key].sum += Number(o.providerFeedback.rating);
+      clientRatings[key].count += 1;
+    }
+  }
+
+  const formatAvg = (map) => {
+    const out = {};
+    for (const [k, v] of Object.entries(map)) {
+      out[k] = {
+        name: v.name,
+        avg: Number((v.sum / v.count).toFixed(1)),
+        count: v.count,
+      };
+    }
+    return out;
+  };
+
+  return {
+    storageMode: hasSupabaseConfig() ? "supabase" : "local_tmp",
+    totalGrossPaid: Number(totalGrossPaid.toFixed(2)),
+    totalPlatformProfit: Number(totalPlatformProfit.toFixed(2)),
+    totalPaidToProviders: Number(totalPaidToProviders.toFixed(2)),
+    pendingProviderPayout: Number(pendingProviderPayout.toFixed(2)),
+    awaitingClientPaymentCount,
+    activeCount,
+    completedCount,
+    providerReputation: formatAvg(providerRatings),
+    clientReputation: formatAvg(clientRatings),
+  };
+}
+
 export function toProviderOrderView(order) {
   const baseAmount = Number(order.clientFinalAmount ?? order.clientAmount ?? 0);
   const { netPayout } = calculatePayoutWithDiscount(baseAmount, 0.1);

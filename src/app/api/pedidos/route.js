@@ -3,6 +3,7 @@ import {
   readAllOrders,
   writeAllOrders,
   calculatePayoutWithDiscount,
+  computeMarketplaceAnalytics,
   toProviderOrderView,
   toAdminOrderView,
 } from "@/lib/marketplaceStore";
@@ -20,12 +21,16 @@ export async function GET(req) {
     const { searchParams } = new URL(req.url);
     const view = searchParams.get("view") || "provider";
     const orders = await readAllOrders();
+    const analytics = computeMarketplaceAnalytics(orders);
 
     if (view === "admin") {
       if (!isAuthorizedAdmin(req, null)) {
         return NextResponse.json({ error: "Acesso restrito ao gestor." }, { status: 401 });
       }
-      return NextResponse.json({ orders: orders.map(toAdminOrderView) });
+      return NextResponse.json({
+        orders: orders.map(toAdminOrderView),
+        summary: analytics,
+      });
     }
 
     const availableForProvider = orders
@@ -37,7 +42,10 @@ export async function GET(req) {
       )
       .map(toProviderOrderView);
 
-    return NextResponse.json({ orders: availableForProvider });
+    return NextResponse.json({
+      orders: availableForProvider,
+      providerReputation: analytics.providerReputation,
+    });
   } catch (err) {
     const detail = err instanceof Error ? err.message : "Erro ao carregar pedidos.";
     return NextResponse.json({ error: detail }, { status: 500 });
@@ -129,9 +137,9 @@ export async function POST(req) {
 
       let nextStatus = typeof body?.status === "string" ? body.status : current.status;
 
-      if (!clientPaid && nextStatus === "aprovado_para_prestador") {
+      if (!clientPaid && (nextStatus === "aprovado_para_prestador" || payoutCompleted)) {
         return NextResponse.json(
-          { error: "Confirme primeiro que o cliente pagou para você antes de aprovar ao prestador." },
+          { error: "Confirme primeiro o pagamento do cliente antes de liberar ou repassar ao prestador." },
           { status: 400 }
         );
       }
