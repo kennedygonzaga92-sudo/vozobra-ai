@@ -226,8 +226,19 @@ export default function HomePage() {
   const isProvider = role === "prestador";
 
   return (
-    <main className="min-h-screen bg-[#f4f5f7] text-slate-800">
-      <div className="mx-auto max-w-6xl px-4 py-5 sm:px-6 space-y-5">
+    <main className="min-h-screen bg-[#f4f5f7] text-slate-800 vozobra-zoom-shell">
+      <style jsx global>{`
+        @media (min-width: 1024px) {
+          .vozobra-zoom-shell {
+            zoom: 1.08;
+          }
+        }
+        .vozobra-zoom-shell {
+          font-size: 15px;
+        }
+      `}</style>
+
+      <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8 space-y-6">
         <header className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200/90 bg-white px-5 py-3.5 shadow-xs">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500 text-sm font-black text-white shadow-xs">
@@ -235,7 +246,7 @@ export default function HomePage() {
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h1 className="text-base font-extrabold tracking-tight text-slate-900">
+                <h1 className="text-lg font-extrabold tracking-tight text-slate-900">
                   VozObra AI
                 </h1>
                 <span
@@ -248,7 +259,7 @@ export default function HomePage() {
                   {isProvider ? "Área do Prestador • 90% Líquido" : "Custódia Ativa"}
                 </span>
               </div>
-              <p className="text-xs text-slate-500">
+              <p className="text-[13px] text-slate-600">
                 Reformas, reparos e gestão por marcos • {city} - {uf}
               </p>
             </div>
@@ -332,7 +343,7 @@ export default function HomePage() {
                       ? "Passo 1 • Oportunidade & Proposta"
                       : "Passo 1 • Peça seu Serviço"}
                   </p>
-                  <h2 className="text-sm font-bold text-slate-900">
+                  <h2 className="text-[15px] font-bold text-slate-900">
                     {isProvider
                       ? "Detalhe o serviço e sua disponibilidade"
                       : "Fale ou escreva o que precisa"}
@@ -367,7 +378,7 @@ export default function HomePage() {
               </div>
 
               <textarea
-                rows={3}
+                rows={4}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 placeholder={
@@ -375,7 +386,7 @@ export default function HomePage() {
                     ? "Ex: Disponível para reboco, assentamento de piso e entrega por etapas em Pouso Alegre..."
                     : "Ex: Preciso de pedreiro para reboco de parede e assentamento de piso no quarto..."
                 }
-                className="w-full rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-xs text-slate-800 placeholder:text-slate-400 focus:border-amber-400 focus:bg-white focus:outline-none"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 text-[13px] leading-relaxed text-slate-800 placeholder:text-slate-400 focus:border-amber-400 focus:bg-white focus:outline-none"
               />
 
               <label className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition">
@@ -462,7 +473,7 @@ export default function HomePage() {
                       ? "Passo 2 • Repasse Líquido & Demanda"
                       : "Passo 2 • Orçamento & Profissionais"}
                   </p>
-                  <h2 className="text-sm font-bold text-slate-900">
+                  <h2 className="text-[15px] font-bold text-slate-900">
                     {isProvider
                       ? "Veja seu líquido (90%) e referências"
                       : "Veja preços e profissionais"}
@@ -474,7 +485,7 @@ export default function HomePage() {
                 <p className="text-[11px] font-semibold text-slate-500">
                   {isProvider ? "Seu Líquido Estimado (90%)" : "Valor Estimado"}
                 </p>
-                <div className="text-2xl font-black tracking-tight text-slate-900">
+                <div className="text-3xl font-black tracking-tight text-slate-900">
                   {isProvider ? formatBRL(providerNet) : formatBRL(grossAmount)}
                 </div>
                 <p className="text-[11px] font-medium text-emerald-700">
@@ -579,7 +590,7 @@ export default function HomePage() {
                   <p className="text-[10px] font-extrabold uppercase tracking-wider text-emerald-700">
                     Passo 3 • Acompanhe a Obra
                   </p>
-                  <h2 className="text-sm font-bold text-slate-900">
+                  <h2 className="text-[15px] font-bold text-slate-900">
                     {isProvider ? "Execução, Marcos & Repasse" : "Acompanhamento & Pagamento"}
                   </h2>
                 </div>
