@@ -62,6 +62,15 @@ export default function HomePage() {
     };
   }, [orderCode]);
 
+  function handleRoleSwitch(nextRole) {
+    setRole(nextRole);
+    if (nextRole === "prestador") {
+      setStatusMessage("Modo Prestador ativo • Foco em execução e repasse líquido (90%)");
+    } else {
+      setStatusMessage("Modo Cliente ativo • Assistente pronto para orçamento");
+    }
+  }
+
   function handleVoiceClick() {
     const SpeechRecognition =
       typeof window !== "undefined" &&
@@ -70,7 +79,11 @@ export default function HomePage() {
     if (!SpeechRecognition) {
       setIsRecording((prev) => !prev);
       if (!description.trim()) {
-        setDescription("Preciso de pedreiro para reboco de parede e assentamento de piso no quarto.");
+        setDescription(
+          role === "prestador"
+            ? "Disponível para reboco, assentamento de piso e acabamento com entrega por etapas."
+            : "Preciso de pedreiro para reboco de parede e assentamento de piso no quarto."
+        );
       }
       setStatusMessage("Áudio simulado • Pronto para gerar orçamento");
       return;
@@ -133,7 +146,11 @@ export default function HomePage() {
     setOrderCode(nextCode);
     setActiveStageIndex(1);
     setReleasedAmount(Math.round(nextAmount * 0.63 * 100) / 100);
-    setStatusMessage(`Orçamento gerado • Pedido ${nextCode}`);
+    setStatusMessage(
+      role === "prestador"
+        ? `Proposta enviada • Pedido ${nextCode}`
+        : `Orçamento gerado • Pedido ${nextCode}`
+    );
   }
 
   function handleHireProvider(provider) {
@@ -145,7 +162,11 @@ export default function HomePage() {
   async function handleReleaseFinalPayment() {
     setActiveStageIndex(3);
     setReleasedAmount(grossAmount);
-    setStatusMessage("Conclusão aprovada • Saldo liberado");
+    setStatusMessage(
+      role === "prestador"
+        ? `Entrega enviada • Líquido de ${formatBRL(providerNet)} liberável`
+        : "Conclusão aprovada • Saldo liberado"
+    );
 
     try {
       await fetch("/api/escrow", {
@@ -153,7 +174,7 @@ export default function HomePage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           orderId: orderCode,
-          milestone: "CONCLUSAO_APROVADA",
+          milestone: role === "prestador" ? "ENTREGA_ENVIADA_PRESTADOR" : "CONCLUSAO_APROVADA",
           amount: grossAmount,
           releasedAmount: grossAmount,
           platformFee,
@@ -202,6 +223,7 @@ export default function HomePage() {
 
   const marketMin = Math.round(grossAmount * 0.85);
   const marketMax = Math.round(grossAmount * 1.25);
+  const isProvider = role === "prestador";
 
   return (
     <main className="min-h-screen bg-[#f4f5f7] text-slate-800">
@@ -216,8 +238,14 @@ export default function HomePage() {
                 <h1 className="text-base font-extrabold tracking-tight text-slate-900">
                   VozObra AI
                 </h1>
-                <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
-                  Custódia Ativa
+                <span
+                  className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
+                    isProvider
+                      ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                      : "border-amber-200 bg-amber-50 text-amber-800"
+                  }`}
+                >
+                  {isProvider ? "Área do Prestador • 90% Líquido" : "Custódia Ativa"}
                 </span>
               </div>
               <p className="text-xs text-slate-500">
@@ -226,25 +254,33 @@ export default function HomePage() {
             </div>
           </div>
 
-          <div className="inline-flex rounded-full border border-slate-200 bg-slate-100 p-1 text-xs font-bold">
+          <div
+            role="tablist"
+            aria-label="Alternar perfil"
+            className="inline-flex rounded-full border border-slate-300 bg-slate-100 p-1 text-xs font-bold"
+          >
             <button
               type="button"
-              onClick={() => setRole("cliente")}
-              className={`rounded-full px-4 py-1.5 transition ${
-                role === "cliente"
+              role="tab"
+              aria-selected={!isProvider}
+              onClick={() => handleRoleSwitch("cliente")}
+              className={`rounded-full px-4 py-2 transition cursor-pointer ${
+                !isProvider
                   ? "bg-amber-500 text-white shadow-xs"
-                  : "text-slate-600 hover:text-slate-900"
+                  : "text-slate-700 hover:bg-white hover:text-slate-900"
               }`}
             >
               Sou Cliente
             </button>
             <button
               type="button"
-              onClick={() => setRole("prestador")}
-              className={`rounded-full px-4 py-1.5 transition ${
-                role === "prestador"
+              role="tab"
+              aria-selected={isProvider}
+              onClick={() => handleRoleSwitch("prestador")}
+              className={`rounded-full px-4 py-2 transition cursor-pointer ${
+                isProvider
                   ? "bg-emerald-600 text-white shadow-xs"
-                  : "text-slate-600 hover:text-slate-900"
+                  : "text-slate-700 hover:bg-white hover:text-slate-900"
               }`}
             >
               Sou Prestador
@@ -264,7 +300,7 @@ export default function HomePage() {
                 setCity((prev) => (prev === "Pouso Alegre" ? "São José dos Campos" : "Pouso Alegre"));
                 setUf((prev) => (prev === "MG" ? "SP" : "MG"));
               }}
-              className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 font-medium text-slate-600 hover:bg-slate-100 transition"
+              className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 font-medium text-slate-600 hover:bg-slate-100 transition cursor-pointer"
               title="Alternar cidade"
             >
               {city} - {uf}
@@ -279,36 +315,52 @@ export default function HomePage() {
           >
             <div className="space-y-4">
               <div className="flex items-center gap-3 border-b border-slate-100 pb-3">
-                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-amber-500 text-xs font-extrabold text-white">
+                <span
+                  className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-xs font-extrabold text-white ${
+                    isProvider ? "bg-emerald-600" : "bg-amber-500"
+                  }`}
+                >
                   01
                 </span>
                 <div>
-                  <p className="text-[10px] font-extrabold uppercase tracking-wider text-amber-600">
-                    Passo 1 • {role === "cliente" ? "Peça seu Serviço" : "Registrar Escopo"}
+                  <p
+                    className={`text-[10px] font-extrabold uppercase tracking-wider ${
+                      isProvider ? "text-emerald-700" : "text-amber-600"
+                    }`}
+                  >
+                    {isProvider
+                      ? "Passo 1 • Oportunidade & Proposta"
+                      : "Passo 1 • Peça seu Serviço"}
                   </p>
                   <h2 className="text-sm font-bold text-slate-900">
-                    Fale ou escreva o que precisa
+                    {isProvider
+                      ? "Detalhe o serviço e sua disponibilidade"
+                      : "Fale ou escreva o que precisa"}
                   </h2>
                 </div>
               </div>
 
               <div className="space-y-1.5">
                 <label className="block text-xs font-semibold text-slate-700">
-                  Descrever Serviço (Voz ou Texto)
+                  {isProvider
+                    ? "Resumo Técnico ou Áudio da Execução"
+                    : "Descrever Serviço (Voz ou Texto)"}
                 </label>
                 <button
                   type="button"
                   onClick={handleVoiceClick}
-                  className={`flex w-full flex-col items-center justify-center gap-1 rounded-xl border px-4 py-4 text-center transition ${
+                  className={`flex w-full flex-col items-center justify-center gap-1 rounded-xl border px-4 py-4 text-center transition cursor-pointer ${
                     isRecording
                       ? "border-amber-600 bg-amber-600 text-white"
+                      : isProvider
+                      ? "border-emerald-600/80 bg-gradient-to-r from-emerald-600 to-teal-600 text-white hover:brightness-105"
                       : "border-amber-500/80 bg-gradient-to-r from-amber-500 to-orange-500 text-white hover:brightness-105"
                   }`}
                 >
                   <span className="text-sm font-bold">
                     {isRecording ? "Gravando Áudio..." : "Gravar Áudio"}
                   </span>
-                  <span className="text-[11px] text-amber-50">
+                  <span className="text-[11px] text-white/90">
                     Tocar para falar
                   </span>
                 </button>
@@ -318,12 +370,16 @@ export default function HomePage() {
                 rows={3}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                placeholder="Ex: Preciso de pedreiro para reboco de parede e assentamento de piso no quarto..."
+                placeholder={
+                  isProvider
+                    ? "Ex: Disponível para reboco, assentamento de piso e entrega por etapas em Pouso Alegre..."
+                    : "Ex: Preciso de pedreiro para reboco de parede e assentamento de piso no quarto..."
+                }
                 className="w-full rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-xs text-slate-800 placeholder:text-slate-400 focus:border-amber-400 focus:bg-white focus:outline-none"
               />
 
               <label className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition">
-                <span>Enviar Foto da Obra</span>
+                <span>{isProvider ? "Enviar Foto de Progresso / Obra" : "Enviar Foto da Obra"}</span>
                 <input
                   type="file"
                   accept="image/*"
@@ -343,7 +399,7 @@ export default function HomePage() {
 
               <div className="space-y-2">
                 <p className="text-[11px] font-semibold text-slate-600">
-                  Categorias rápidas:
+                  {isProvider ? "Especialidades rápidas:" : "Categorias rápidas:"}
                 </p>
                 <div className="flex flex-wrap gap-1.5">
                   {QUICK_CATEGORIES.map((cat) => {
@@ -353,9 +409,11 @@ export default function HomePage() {
                         key={cat.label}
                         type="button"
                         onClick={() => handleSelectCategory(cat)}
-                        className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition ${
+                        className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer ${
                           active
-                            ? "border-amber-300 bg-amber-50 text-amber-800"
+                            ? isProvider
+                              ? "border-emerald-300 bg-emerald-50 text-emerald-800"
+                              : "border-amber-300 bg-amber-50 text-amber-800"
                             : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
                         }`}
                       >
@@ -370,9 +428,13 @@ export default function HomePage() {
             <div className="pt-2 space-y-2 text-center">
               <button
                 type="submit"
-                className="w-full rounded-xl bg-amber-500 px-4 py-2.5 text-xs font-extrabold text-white shadow-xs hover:bg-amber-600 transition"
+                className={`w-full rounded-xl px-4 py-2.5 text-xs font-extrabold text-white shadow-xs transition cursor-pointer ${
+                  isProvider
+                    ? "bg-emerald-600 hover:bg-emerald-700"
+                    : "bg-amber-500 hover:bg-amber-600"
+                }`}
               >
-                Gerar Orçamento por IA
+                {isProvider ? "Calcular Repasse & Enviar Proposta" : "Gerar Orçamento por IA"}
               </button>
               <p className="text-[11px] text-slate-500">
                 {statusMessage}
@@ -383,31 +445,47 @@ export default function HomePage() {
           <div className="flex flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs space-y-4">
             <div className="space-y-4">
               <div className="flex items-center gap-3 border-b border-slate-100 pb-3">
-                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-amber-500 text-xs font-extrabold text-white">
+                <span
+                  className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-xs font-extrabold text-white ${
+                    isProvider ? "bg-emerald-600" : "bg-amber-500"
+                  }`}
+                >
                   02
                 </span>
                 <div>
-                  <p className="text-[10px] font-extrabold uppercase tracking-wider text-amber-600">
-                    Passo 2 • Orçamento &amp; Profissionais
+                  <p
+                    className={`text-[10px] font-extrabold uppercase tracking-wider ${
+                      isProvider ? "text-emerald-700" : "text-amber-600"
+                    }`}
+                  >
+                    {isProvider
+                      ? "Passo 2 • Repasse Líquido & Demanda"
+                      : "Passo 2 • Orçamento & Profissionais"}
                   </p>
                   <h2 className="text-sm font-bold text-slate-900">
-                    Veja preços e profissionais
+                    {isProvider
+                      ? "Veja seu líquido (90%) e referências"
+                      : "Veja preços e profissionais"}
                   </h2>
                 </div>
               </div>
 
               <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5 space-y-2">
-                <p className="text-[11px] font-semibold text-slate-500">Valor Estimado</p>
+                <p className="text-[11px] font-semibold text-slate-500">
+                  {isProvider ? "Seu Líquido Estimado (90%)" : "Valor Estimado"}
+                </p>
                 <div className="text-2xl font-black tracking-tight text-slate-900">
-                  {formatBRL(grossAmount)}
+                  {isProvider ? formatBRL(providerNet) : formatBRL(grossAmount)}
                 </div>
                 <p className="text-[11px] font-medium text-emerald-700">
-                  Pagamento 100% Protegido em Custódia
+                  {isProvider
+                    ? `Valor bruto do serviço: ${formatBRL(grossAmount)} • Custódia protegida`
+                    : "Pagamento 100% Protegido em Custódia"}
                 </p>
                 <div className="grid grid-cols-2 gap-2 border-t border-slate-200/80 pt-2 text-[11px]">
                   <div>
                     <span className="block text-slate-500">Líquido Prestador (90%)</span>
-                    <strong className="text-slate-900">{formatBRL(providerNet)}</strong>
+                    <strong className="text-emerald-700">{formatBRL(providerNet)}</strong>
                   </div>
                   <div>
                     <span className="block text-slate-500">Taxa Plataforma (10%)</span>
@@ -428,17 +506,24 @@ export default function HomePage() {
                     </strong>
                   </div>
                   <div className="rounded-lg bg-slate-50 p-2">
-                    <span className="block text-slate-500">Sugerido</span>
-                    <strong className="text-slate-900">{formatBRL(grossAmount)}</strong>
+                    <span className="block text-slate-500">
+                      {isProvider ? "Líquido Sugerido (90%)" : "Sugerido"}
+                    </span>
+                    <strong className="text-slate-900">
+                      {isProvider ? formatBRL(providerNet) : formatBRL(grossAmount)}
+                    </strong>
                   </div>
                 </div>
               </div>
 
               <div className="space-y-2">
-                <p className="text-xs font-bold text-slate-800">Profissionais Sugeridos</p>
+                <p className="text-xs font-bold text-slate-800">
+                  {isProvider ? "Profissionais na Região" : "Profissionais Sugeridos"}
+                </p>
                 <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                   {SUGGESTED_PROVIDERS.map((prov) => {
                     const isSelected = selectedProvider?.id === prov.id;
+                    const provNet = Math.round(prov.dailyRate * 0.9 * 100) / 100;
                     return (
                       <div
                         key={prov.id}
@@ -459,14 +544,22 @@ export default function HomePage() {
                         </div>
                         <div className="flex items-center justify-between text-[11px] text-slate-600">
                           <span>{prov.rating} ★ • {prov.jobs} obras</span>
-                          <strong className="text-slate-900">{formatBRL(prov.dailyRate)}/dia</strong>
+                          <strong className="text-slate-900">
+                            {isProvider ? `${formatBRL(provNet)} liq.` : `${formatBRL(prov.dailyRate)}/dia`}
+                          </strong>
                         </div>
                         <button
                           type="button"
                           onClick={() => handleHireProvider(prov)}
-                          className="w-full rounded-lg bg-amber-500 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-amber-600 transition"
+                          className="w-full rounded-lg bg-amber-500 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-amber-600 transition cursor-pointer"
                         >
-                          {isSelected ? "Selecionado" : "Contratar Agora"}
+                          {isProvider
+                            ? isSelected
+                              ? "Perfil Ativo"
+                              : "Ver Perfil"
+                            : isSelected
+                            ? "Selecionado"
+                            : "Contratar Agora"}
                         </button>
                       </div>
                     );
@@ -487,7 +580,7 @@ export default function HomePage() {
                     Passo 3 • Acompanhe a Obra
                   </p>
                   <h2 className="text-sm font-bold text-slate-900">
-                    Acompanhamento &amp; Pagamento
+                    {isProvider ? "Execução, Marcos & Repasse" : "Acompanhamento & Pagamento"}
                   </h2>
                 </div>
               </div>
@@ -509,7 +602,7 @@ export default function HomePage() {
                       key={m.title}
                       type="button"
                       onClick={() => setActiveStageIndex(idx)}
-                      className={`rounded-xl border p-2 text-[10px] transition ${
+                      className={`rounded-xl border p-2 text-[10px] transition cursor-pointer ${
                         m.active
                           ? "border-blue-300 bg-blue-50/70"
                           : m.done
@@ -537,7 +630,9 @@ export default function HomePage() {
 
               <div className="grid grid-cols-2 gap-2.5 rounded-xl border border-slate-200/80 bg-slate-50/70 p-3 text-xs">
                 <div>
-                  <span className="block text-[11px] text-slate-500">Liberado ao prestador</span>
+                  <span className="block text-[11px] text-slate-500">
+                    {isProvider ? "Recebido em marcos" : "Liberado ao prestador"}
+                  </span>
                   <strong className="text-sm font-extrabold text-slate-900">
                     {formatBRL(releasedAmount)}
                   </strong>
@@ -553,14 +648,16 @@ export default function HomePage() {
               <button
                 type="button"
                 onClick={handleReleaseFinalPayment}
-                className="w-full rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-extrabold text-white shadow-xs hover:bg-emerald-700 transition"
+                className="w-full rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-extrabold text-white shadow-xs hover:bg-emerald-700 transition cursor-pointer"
               >
-                ✓ Liberar Pagamento Final (Aprovar Conclusão)
+                {isProvider
+                  ? `✓ Enviar Conclusão & Solicitar Repasse (${formatBRL(providerNet)})`
+                  : "✓ Liberar Pagamento Final (Aprovar Conclusão)"}
               </button>
 
               <div className="space-y-2 border-t border-slate-100 pt-3">
                 <p className="text-xs font-bold text-slate-800">
-                  Avaliação &amp; Reputação Pós-Serviço
+                  {isProvider ? "Reputação & Feedback do Serviço" : "Avaliação & Reputação Pós-Serviço"}
                 </p>
                 <p className="text-[11px] text-slate-500">Nota do Serviço</p>
                 <div className="flex items-center gap-2">
@@ -578,7 +675,7 @@ export default function HomePage() {
                     type="button"
                     onClick={handleSaveReview}
                     disabled={savingReview}
-                    className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-800 hover:bg-slate-50 transition"
+                    className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-800 hover:bg-slate-50 transition cursor-pointer"
                   >
                     {savingReview ? "Salvando..." : "Salvar Avaliação no Banco"}
                   </button>
@@ -599,7 +696,7 @@ export default function HomePage() {
             <button
               type="button"
               onClick={() => setShowFullModules((prev) => !prev)}
-              className="text-[11px] font-bold text-amber-600 hover:text-amber-700"
+              className="text-[11px] font-bold text-amber-600 hover:text-amber-700 cursor-pointer"
             >
               {showFullModules ? "Recolher detalhes" : "Ver detalhes (10% / 90%)"}
             </button>
@@ -653,7 +750,7 @@ export default function HomePage() {
           {showFullModules && (
             <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700 flex flex-wrap items-center justify-between gap-2">
               <span>
-                Perfil ativo: <strong>{role === "cliente" ? "Cliente" : "Prestador"}</strong> • Pedido:{" "}
+                Perfil ativo: <strong>{isProvider ? "Prestador" : "Cliente"}</strong> • Pedido:{" "}
                 <strong>{orderCode}</strong>
               </span>
               <span>
