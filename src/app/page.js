@@ -33,30 +33,35 @@ export default function HomePage() {
   const platformFeeValue = Math.round((grossValue - netProviderValue) * 100) / 100;
 
   return (
-    <main className="min-h-screen bg-[#f4f6f9] text-slate-900">
+    <main className="min-h-screen bg-gradient-to-b from-[#eef3f9] via-[#f6f8fc] to-[#eef2f7] text-slate-900">
       <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8 space-y-6">
-        <header className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white px-5 py-4 shadow-sm">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500 text-base font-black text-white">
+        <header className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-slate-200/90 bg-white/95 px-6 py-4 shadow-[0_10px_30px_-12px_rgba(15,23,42,0.12)] backdrop-blur">
+          <div className="flex items-center gap-3.5">
+            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-amber-500 to-orange-600 text-base font-black text-white shadow-sm">
               VO
             </div>
             <div>
-              <h1 className="text-lg font-extrabold tracking-tight text-slate-900">
-                VozObra AI
-              </h1>
+              <div className="flex items-center gap-2">
+                <h1 className="text-lg font-black tracking-tight text-slate-900">
+                  VozObra AI
+                </h1>
+                <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 ring-1 ring-emerald-200">
+                  Custódia Ativa
+                </span>
+              </div>
               <p className="text-xs text-slate-500">
-                Soluções em Reforma &amp; Construção • {matchPedido.city || "Pouso Alegre"} - {matchPedido.uf || "MG"}
+                Reformas, reparos e gestão por marcos • {matchPedido.city || "Pouso Alegre"} - {matchPedido.uf || "MG"}
               </p>
             </div>
           </div>
 
-          <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100 p-1 text-xs font-bold">
+          <div className="inline-flex rounded-2xl border border-slate-200 bg-slate-100/90 p-1 text-xs font-bold">
             <button
               type="button"
               onClick={() => setRole("cliente")}
-              className={`rounded-lg px-4 py-2 transition ${
+              className={`rounded-xl px-4 py-2 transition-all ${
                 role === "cliente"
-                  ? "bg-amber-500 text-white shadow-sm"
+                  ? "bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow-sm"
                   : "text-slate-600 hover:text-slate-900"
               }`}
             >
@@ -65,9 +70,9 @@ export default function HomePage() {
             <button
               type="button"
               onClick={() => setRole("prestador")}
-              className={`rounded-lg px-4 py-2 transition ${
+              className={`rounded-xl px-4 py-2 transition-all ${
                 role === "prestador"
-                  ? "bg-emerald-600 text-white shadow-sm"
+                  ? "bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-sm"
                   : "text-slate-600 hover:text-slate-900"
               }`}
             >
@@ -77,14 +82,14 @@ export default function HomePage() {
         </header>
 
         <section className="grid grid-cols-1 gap-5 lg:grid-cols-3 items-start">
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
-            <div className="flex items-center gap-3 border-b border-slate-100 pb-3">
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-amber-500 text-xs font-extrabold text-white">
-                1
+          <div className="rounded-3xl border border-slate-200/90 bg-white p-5 shadow-[0_10px_28px_-14px_rgba(15,23,42,0.14)] space-y-4">
+            <div className="flex items-center gap-3 border-b border-slate-100 pb-3.5">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-amber-500 text-xs font-black text-white shadow-sm">
+                01
               </span>
               <div>
-                <p className="text-[11px] font-bold uppercase tracking-wider text-amber-600">
-                  Passo 1 • {role === "cliente" ? "Peça seu Serviço" : "Nova Solicitação"}
+                <p className="text-[11px] font-extrabold uppercase tracking-wider text-amber-600">
+                  Passo 1 • {role === "cliente" ? "Peça seu Serviço" : "Registrar Escopo"}
                 </p>
                 <h2 className="text-sm font-bold text-slate-900">
                   Fale ou escreva o que precisa
@@ -95,13 +100,13 @@ export default function HomePage() {
             <EscopoVoiceBox onSendToOrder={handleSendToOrder} />
           </div>
 
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
-            <div className="flex items-center gap-3 border-b border-slate-100 pb-3">
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-amber-500 text-xs font-extrabold text-white">
-                2
+          <div className="rounded-3xl border border-slate-200/90 bg-white p-5 shadow-[0_10px_28px_-14px_rgba(15,23,42,0.14)] space-y-4">
+            <div className="flex items-center gap-3 border-b border-slate-100 pb-3.5">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-amber-500 text-xs font-black text-white shadow-sm">
+                02
               </span>
               <div>
-                <p className="text-[11px] font-bold uppercase tracking-wider text-amber-600">
+                <p className="text-[11px] font-extrabold uppercase tracking-wider text-amber-600">
                   Passo 2 • Orçamento &amp; Profissionais
                 </p>
                 <h2 className="text-sm font-bold text-slate-900">
@@ -110,12 +115,17 @@ export default function HomePage() {
               </div>
             </div>
 
-            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs space-y-1">
-              <div className="text-slate-500">Valor de referência</div>
-              <div className="text-xl font-black text-slate-900">{formatBRL(grossValue)}</div>
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px] text-slate-600">
-                <span>Líquido prestador (90%): <strong className="text-emerald-700">{formatBRL(netProviderValue)}</strong></span>
-                <span>Taxa (10%): <strong>{formatBRL(platformFeeValue)}</strong></span>
+            <div className="rounded-2xl border border-slate-200/80 bg-gradient-to-br from-slate-50 to-amber-50/40 p-4 text-xs space-y-1.5">
+              <div className="text-[11px] font-semibold text-slate-500">Valor de referência</div>
+              <div className="text-2xl font-black tracking-tight text-slate-900">{formatBRL(grossValue)}</div>
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-slate-200/70 text-[11px] text-slate-600">
+                <span>
+                  Líquido prestador (90%):{" "}
+                  <strong className="text-emerald-700">{formatBRL(netProviderValue)}</strong>
+                </span>
+                <span>
+                  Taxa (10%): <strong>{formatBRL(platformFeeValue)}</strong>
+                </span>
               </div>
             </div>
 
@@ -132,25 +142,27 @@ export default function HomePage() {
             />
 
             {selectedProvider && (
-              <div className="rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-950 space-y-1">
-                <div className="font-bold">
+              <div className="rounded-2xl border border-amber-300/90 bg-amber-50/90 px-4 py-3 text-xs text-amber-950 space-y-1 shadow-xs">
+                <div className="font-extrabold">
                   Profissional selecionado: {selectedProvider.name}
                 </div>
                 <div>
                   Diária ref.: <strong>{formatBRL(selectedProvider.dailyRate)}</strong> • Líquido (90%):{" "}
-                  <strong>{formatBRL(Math.round(selectedProvider.dailyRate * 0.9 * 100) / 100)}</strong>
+                  <strong className="text-emerald-800">
+                    {formatBRL(Math.round(selectedProvider.dailyRate * 0.9 * 100) / 100)}
+                  </strong>
                 </div>
               </div>
             )}
           </div>
 
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
-            <div className="flex items-center gap-3 border-b border-slate-100 pb-3">
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-600 text-xs font-extrabold text-white">
-                3
+          <div className="rounded-3xl border border-slate-200/90 bg-white p-5 shadow-[0_10px_28px_-14px_rgba(15,23,42,0.14)] space-y-4">
+            <div className="flex items-center gap-3 border-b border-slate-100 pb-3.5">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-xs font-black text-white shadow-sm">
+                03
               </span>
               <div>
-                <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">
+                <p className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-700">
                   Passo 3 • Acompanhe a Obra
                 </p>
                 <h2 className="text-sm font-bold text-slate-900">
@@ -171,7 +183,7 @@ export default function HomePage() {
           </div>
         </section>
 
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <section className="rounded-3xl border border-slate-200/90 bg-white p-5 shadow-[0_10px_28px_-14px_rgba(15,23,42,0.12)]">
           <PainelAgentesFase2Box pedido={matchPedido} selectedProvider={selectedProvider} />
         </section>
       </div>
